@@ -295,6 +295,7 @@ TESTS += run-srcfiles-self.sh \
 	 run-debuginfod-tmp-home.sh \
 	 run-debuginfod-writable.sh \
 	 run-debuginfod-no-urls.sh \
+	 run-debuginfod-unreachable.sh \
 	 run-debuginfod-query-retry.sh \
 	 run-debuginfod-extraction.sh \
 	 run-debuginfod-archive-groom.sh \
@@ -667,6 +668,7 @@ EXTRA_DIST = run-arextract.sh run-arsymtest.sh run-ar.sh \
 	     run-debuginfod-tmp-home.sh \
 	     run-debuginfod-writable.sh \
 	     run-debuginfod-no-urls.sh \
+	     run-debuginfod-unreachable.sh \
 	     run-debuginfod-query-retry.sh \
 	     run-debuginfod-archive-groom.sh \
 	     run-debuginfod-archive-rename.sh \
