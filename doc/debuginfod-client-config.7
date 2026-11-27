@@ -98,6 +98,14 @@ used to ensure that a file is downloaded quickly or be rejected. The
 default is 0 (infinite time).
 
 .TP
+.B $DEBUGINFOD_UNREACHABLE_TTL
+This environment variable governs how long, in seconds, a server that
+failed to resolve or connect is skipped, so that an unreachable server
+does not cost a resolver timeout on every request. The client remembers
+such servers in the cache directory. The default is 300 seconds. (Zero
+or negative disables the skipping.)
+
+.TP
 .B $DEBUGINFOD_MAXSIZE
 This environment variable dictates the maximum size of a file to
 download in bytes. This is best used if the user would like to ensure

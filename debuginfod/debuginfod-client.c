@@ -241,6 +241,11 @@ static const long default_timeout = 90;
 /* Default retry count for download error. */
 static const long default_retry_limit = 2;
 
+/* Number of seconds during which a server that failed to resolve or
+   connect is skipped, to avoid paying the resolver timeout over and
+   over.  Zero disables the skipping.  */
+static const long default_unreachable_ttl = 300;
+
 /* Data associated with a particular CURL easy handle. Passed to
    the write callback.  */
 struct handle_data
@@ -849,6 +854,13 @@ metadata_callback (char * buffer, size_t size, size_t numitems, void * userdata)
 }
 
 
+/* Servers that recently failed to resolve or connect are skipped for a
+   while, so that one outage doesn't cost a resolver timeout per query.  */
+static long server_unreachable_ttl (void);
+static bool server_recently_unreachable (const char *url, long ttl);
+static void server_mark_unreachable (const char *url, long ttl);
+
+
 /* This function takes a copy of DEBUGINFOD_URLS, server_urls, and
  * separates it into an array of urls to query, each with a
  * corresponding IMA policy. The url_subdir is either 'buildid' or
@@ -906,6 +918,15 @@ init_server_urls(char* url_subdir, const char* type,
 
       if (r == -1)
         return -ENOMEM;
+
+      /* Skip servers that recently failed to resolve or connect.  */
+      if (server_recently_unreachable (tmp_url, server_unreachable_ttl ()))
+        {
+          if (vfd >= 0)
+            dprintf (vfd, "server %s recently unreachable, skipping\n", tmp_url);
+          free (tmp_url);
+          goto continue_next_url;
+        }
       
       /* PR 27983: If the url is duplicate, skip it */
       int url_index;
@@ -1794,6 +1815,79 @@ make_cache_path(void)
 }
 
 
+/* TTL for skipping unreachable servers, from $DEBUGINFOD_UNREACHABLE_TTL.  */
+static long
+server_unreachable_ttl (void)
+{
+  const char *ttl_envvar = getenv (DEBUGINFOD_UNREACHABLE_TTL_ENV_VAR);
+  return ttl_envvar != NULL ? atol (ttl_envvar) : default_unreachable_ttl;
+}
+
+
+/* A per-server marker file in the cache, so the skip survives the
+   process (each short-lived client would otherwise pay the timeout).
+   The URL is hex-dumped into the name, truncated so the file name stays
+   well below NAME_MAX.  */
+static char *
+unreachable_marker_path (const char *url)
+{
+  char *cache_path = make_cache_path ();
+  if (cache_path == NULL)
+    return NULL;
+
+  static const char hex[] = "0123456789abcdef";
+  char encoded[201];
+  size_t n = 0;
+  for (const char *p = url; *p != '\0' && n + 2 < sizeof (encoded); p++)
+    {
+      encoded[n++] = hex[(unsigned char) *p >> 4];
+      encoded[n++] = hex[(unsigned char) *p & 0xf];
+    }
+  encoded[n] = '\0';
+
+  char *path;
+  if (asprintf (&path, "%s/unreachable.%s", cache_path, encoded) < 0)
+    path = NULL;
+  free (cache_path);
+  return path;
+}
+
+
+static bool
+server_recently_unreachable (const char *url, long ttl)
+{
+  if (ttl <= 0)
+    return false;
+
+  char *path = unreachable_marker_path (url);
+  if (path == NULL)
+    return false;
+
+  struct stat st;
+  bool recent = (stat (path, &st) == 0 && time (NULL) - st.st_mtime < ttl);
+  free (path);
+  return recent;
+}
+
+
+static void
+server_mark_unreachable (const char *url, long ttl)
+{
+  if (ttl <= 0)
+    return;
+
+  char *path = unreachable_marker_path (url);
+  if (path == NULL)
+    return;
+
+  int fd = open (path, O_CREAT | O_WRONLY, DEFFILEMODE);
+  if (fd >= 0)
+    close (fd);
+  (void) utime (path, NULL);
+  free (path);
+}
+
+
 /* Query each of the server URLs found in $DEBUGINFOD_URLS for the file
    with the specified build-id and type (debuginfo, executable, source or
    section).  If type is source, then type_arg should be a filename.  If
@@ -2270,6 +2364,7 @@ debuginfod_query_server_by_buildid (debuginfod_client *c,
   int num_msg;
   rc = -ENOENT;
   CURL *verified_handle = NULL;
+  bool transport_failure = false;
   do
     {
       CURLMsg *msg;
@@ -2298,6 +2393,23 @@ debuginfod_query_server_by_buildid (debuginfod_client *c,
             {
               long resp_code;
               CURLcode ok0;
+              /* A failed resolve/connect means the server is unreachable;
+                 remember that so later queries skip it.  Retrying such a
+                 failure just waits on the resolver again.  */
+              if (msg->data.result == CURLE_COULDNT_RESOLVE_HOST
+                  || msg->data.result == CURLE_COULDNT_CONNECT
+                  || (msg->data.result == CURLE_OPERATION_TIMEDOUT
+                      && committed_to < 0))
+                {
+                  transport_failure = true;
+                  for (int i = 0; i < num_urls; i++)
+                    if (msg->easy_handle == data[i].handle)
+                      {
+                        server_mark_unreachable (server_url_list[i],
+                                                 server_unreachable_ttl ());
+                        break;
+                      }
+                }
               /* Unsuccessful query, determine error code.  */
               switch (msg->data.result)
                 {
@@ -2405,7 +2517,7 @@ debuginfod_query_server_by_buildid (debuginfod_client *c,
    * reinitialize handles and query again.*/
   if (verified_handle == NULL)
     {
-      if (rc != -ENOENT && retry_limit-- > 0)
+      if (rc != -ENOENT && !transport_failure && retry_limit-- > 0)
         {
 	  if (vfd >= 0)
             dprintf (vfd, "Retry failed query, %d attempt(s) remaining\n", retry_limit);
