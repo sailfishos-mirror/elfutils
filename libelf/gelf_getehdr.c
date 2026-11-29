@@ -100,6 +100,12 @@ gelf_getehdr (Elf *elf, GElf_Ehdr *dest)
   if (elf == NULL)
     return NULL;
 
+  if (dest == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return NULL;
+    }
+
   rwlock_rdlock (elf->lock);
   result = __gelf_getehdr_rdlock (elf, dest);
   rwlock_unlock (elf->lock);

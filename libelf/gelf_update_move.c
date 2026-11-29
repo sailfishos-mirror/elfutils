@@ -48,10 +48,22 @@ gelf_update_move (Elf_Data *data, int ndx, GElf_Move *src)
   if (data == NULL)
     return result;
 
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return result;
+    }
+
   if (unlikely (data->d_type != ELF_T_MOVE))
     {
       /* The type of the data better should match.  */
       __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return result;
+    }
+
+  if (unlikely (data->d_buf == NULL && data->d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return result;
     }
 

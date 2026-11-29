@@ -45,9 +45,21 @@ gelf_getsyminfo (Elf_Data *data, int ndx, GElf_Syminfo *dst)
   if (data == NULL)
     return NULL;
 
+  if (dst == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return NULL;
+    }
+
   if (unlikely (data->d_type != ELF_T_SYMINFO))
     {
-      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return NULL;
+    }
+
+  if (unlikely (data->d_buf == NULL && data->d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return NULL;
     }
 

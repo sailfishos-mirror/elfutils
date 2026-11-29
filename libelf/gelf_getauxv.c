@@ -46,9 +46,21 @@ gelf_getauxv (Elf_Data *data, int ndx, GElf_auxv_t *dst)
   if (data_scn == NULL)
     return NULL;
 
+  if (dst == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return NULL;
+    }
+
   if (unlikely (data_scn->d.d_type != ELF_T_AUXV))
     {
-      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return NULL;
+    }
+
+  if (unlikely (data_scn->d.d_buf == NULL && data_scn->d.d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return NULL;
     }
 

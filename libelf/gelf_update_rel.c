@@ -47,10 +47,22 @@ gelf_update_rel (Elf_Data *dst, int ndx, GElf_Rel *src)
   if (dst == NULL)
     return 0;
 
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
+
   if (unlikely (data_scn->d.d_type != ELF_T_REL))
     {
       /* The type of the data better should match.  */
       __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return 0;
+    }
+
+  if (unlikely (data_scn->d.d_buf == NULL && data_scn->d.d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return 0;
     }
 

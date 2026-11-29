@@ -43,8 +43,14 @@ gelf_update_shdr (Elf_Scn *scn, GElf_Shdr *src)
   int result = 0;
   Elf *elf;
 
-  if (scn == NULL || src == NULL)
+  if (scn == NULL)
     return 0;
+
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
 
   elf = scn->elf;
   rwlock_wrlock (elf->lock);

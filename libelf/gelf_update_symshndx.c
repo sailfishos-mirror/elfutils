@@ -52,10 +52,27 @@ gelf_update_symshndx (Elf_Data *symdata, Elf_Data *shndxdata, int ndx,
   if (symdata == NULL)
     return 0;
 
-  if (unlikely (symdata_scn->d.d_type != ELF_T_SYM))
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
+
+  if (unlikely (symdata_scn->d.d_type != ELF_T_SYM)
+      || (shndxdata_scn != NULL
+	  && unlikely (shndxdata_scn->d.d_type != ELF_T_WORD)))
     {
       /* The type of the data better should match.  */
       __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return 0;
+    }
+
+  if (unlikely (symdata_scn->d.d_buf == NULL && symdata_scn->d.d_size != 0)
+      || (shndxdata_scn != NULL
+	  && unlikely (shndxdata_scn->d.d_buf == NULL
+		       && shndxdata_scn->d.d_size != 0)))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return 0;
     }
 
@@ -68,7 +85,7 @@ gelf_update_symshndx (Elf_Data *symdata, Elf_Data *shndxdata, int ndx,
      section index table.  */
   if (shndxdata_scn != NULL)
     {
-      if (unlikely ((ndx + 1) * sizeof (Elf32_Word) > shndxdata_scn->d.d_size))
+      if (INVALID_NDX (ndx, Elf32_Word, &shndxdata_scn->d))
 	{
 	  __libelf_seterrno (ELF_E_INVALID_INDEX);
 	  goto out;

@@ -50,11 +50,25 @@ gelf_getsymshndx (Elf_Data *symdata, Elf_Data *shndxdata, int ndx,
   if (symdata == NULL)
     return NULL;
 
+  if (dst == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return NULL;
+    }
+
   if (unlikely (symdata->d_type != ELF_T_SYM)
       || (likely (shndxdata_scn != NULL)
 	  && unlikely (shndxdata->d_type != ELF_T_WORD)))
     {
-      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return NULL;
+    }
+
+  if (unlikely (symdata->d_buf == NULL && symdata->d_size != 0)
+      || (likely (shndxdata_scn != NULL)
+	  && unlikely (shndxdata->d_buf == NULL && shndxdata->d_size != 0)))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return NULL;
     }
 

@@ -51,6 +51,12 @@ gelf_update_ehdr (Elf *elf, GElf_Ehdr *src)
       return 0;
     }
 
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
+
   rwlock_wrlock (elf->lock);
 
   if (elf->class == ELFCLASS32)

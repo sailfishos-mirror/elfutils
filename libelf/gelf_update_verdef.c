@@ -45,15 +45,22 @@ gelf_update_verdef (Elf_Data *data, int offset, GElf_Verdef *src)
   if (data == NULL)
     return 0;
 
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
+
   /* The types for 32 and 64 bit are the same.  Lucky us.  */
   eu_static_assert (sizeof (GElf_Verdef) == sizeof (Elf32_Verdef));
   eu_static_assert (sizeof (GElf_Verdef) == sizeof (Elf64_Verdef));
 
-  /* Check whether we have to resize the data buffer.  */
+  /* Make sure the offset is OK.  */
   if (unlikely (offset < 0)
-      || unlikely ((offset + sizeof (GElf_Verdef)) > data_scn->d.d_size))
+      || unlikely ((offset + sizeof (GElf_Verdef)) > data_scn->d.d_size)
+      || unlikely (offset % __alignof__ (GElf_Verdef) != 0))
     {
-      __libelf_seterrno (ELF_E_INVALID_INDEX);
+      __libelf_seterrno (ELF_E_OFFSET_RANGE);
       return 0;
     }
 
@@ -61,6 +68,12 @@ gelf_update_verdef (Elf_Data *data, int offset, GElf_Verdef *src)
     {
       /* The type of the data better should match.  */
       __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return 0;
+    }
+
+  if (unlikely (data_scn->d.d_buf == NULL && data_scn->d.d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return 0;
     }
 

@@ -45,7 +45,19 @@ gelf_getnote (Elf_Data *data, size_t offset, GElf_Nhdr *result,
 
   if (unlikely (data->d_type != ELF_T_NHDR && data->d_type != ELF_T_NHDR8))
     {
-      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return 0;
+    }
+
+  if (unlikely (data->d_buf == NULL && data->d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
+      return 0;
+    }
+
+  if (result == NULL || name_offset == NULL || desc_offset == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
       return 0;
     }
 

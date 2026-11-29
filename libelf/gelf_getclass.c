@@ -40,5 +40,14 @@
 int
 gelf_getclass (Elf *elf)
 {
-  return elf == NULL || elf->kind != ELF_K_ELF ? ELFCLASSNONE : elf->class;
+  if (elf == NULL)
+    return ELFCLASSNONE;
+
+  if (elf->kind != ELF_K_ELF)
+    {
+      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      return ELFCLASSNONE;
+    }
+
+  return elf->class;
 }

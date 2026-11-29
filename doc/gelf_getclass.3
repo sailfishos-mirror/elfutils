@@ -24,7 +24,7 @@ The object is a 64\-bit ELF class.
 If
 .I elf
 does not denote a valid ELF object, or the class cannot be determined,
-.B ELFCLASSNONE
+.B ELFCLASSNONE (0)
 is returned.
 
 .SH RETURN VALUE
@@ -35,11 +35,13 @@ or
 on success.
 If
 .I elf
-is NULL or does not refer to a valid ELF binary with kind
+does not refer to a valid ELF binary with kind
 .BR ELF_K_ELF ,
 then
-.B ELFCLASSNONE
-is returned.
+.B ELFCLASSNONE (0)
+is returned.  If
+.I elf
+is NULL, then zero is returned without setting elf_errno.
 
 .SH SEE ALSO
 .BR elf_kind (3),

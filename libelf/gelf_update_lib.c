@@ -44,11 +44,23 @@ gelf_update_lib (Elf_Data *data, int ndx, GElf_Lib *src)
   if (data == NULL)
     return 0;
 
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
+
   Elf_Data_Scn *data_scn = (Elf_Data_Scn *) data;
   if (unlikely (data_scn->d.d_type != ELF_T_LIB))
     {
       /* The type of the data better should match.  */
       __libelf_seterrno (ELF_E_DATA_MISMATCH);
+      return 0;
+    }
+
+  if (unlikely (data_scn->d.d_buf == NULL && data_scn->d.d_size != 0))
+    {
+      __libelf_seterrno (ELF_E_INVALID_DATA);
       return 0;
     }
 

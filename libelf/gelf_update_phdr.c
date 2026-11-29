@@ -51,6 +51,12 @@ gelf_update_phdr (Elf *elf, int ndx, GElf_Phdr *src)
       return 0;
     }
 
+  if (src == NULL)
+    {
+      __libelf_seterrno (ELF_E_INVALID_OPERAND);
+      return 0;
+    }
+
   rwlock_wrlock (elf->lock);
 
   /* Test whether the index is ok.  */
