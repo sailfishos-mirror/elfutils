@@ -66,9 +66,12 @@ arm_init (Elf *elf __attribute__ ((unused)),
   eh->frame_nregs = 16;
   HOOK (eh, set_initial_registers_tid);
   /* set_initial_registers_sample is default ver  */
+  eh->sp_dwarf_index = ARM_SP_DWARF_INDEX;
+  eh->sp_perf_index = ARM_SP_PERF_INDEX;
   HOOK (eh, sample_sp_pc);
   /* sample_perf_regs_mapping is default ver  */
   eh->perf_frame_regs_mask = PERF_FRAME_REGISTERS_ARM;
+  eh->unwind_frame_nregs = 16;
   __libebl_init_cached_regs_mapping (eh);
 
   /* Bit zero encodes whether an function address is THUMB or ARM. */

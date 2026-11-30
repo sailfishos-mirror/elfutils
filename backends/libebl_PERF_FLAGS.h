@@ -66,6 +66,16 @@
 #define PERF_FRAME_REGISTERS_X86_64 0
 #endif /* _ASM_X86_PERF_REGS_H */
 
+/* Likewise define SP/PC indices for every arch.  These are used both
+   via Ebl (sp_dwarf_index, sp_perf_index set in ARCH_index) and
+   via sample_sp_pc (no Ebl access).  */
+#define X86_64_SP_DWARF_INDEX 7
+#define X86_64_PC_DWARF_INDEX 16
+#define X86_64_SP_PERF_INDEX 7
+#define I386_SP_DWARF_INDEX 4
+#define I386_PC_DWARF_INDEX 8
+#define I386_SP_PERF_INDEX 7
+
 #if defined(_ASM_ARM_PERF_REGS_H)
 #define REG(R) (1ULL << PERF_REG_ARM_ ## R)
 /* Proper unwind set: callee-saved R4..R10, then R11 for FP, and SP,
@@ -79,6 +89,10 @@
    different arch, we can't unwind 32-bit ARM perf sample frames.  */
 #define PERF_FRAME_REGISTERS_ARM 0
 #endif /* _ASM_ARM_PERF_REGS_H */
+
+#define ARM_SP_DWARF_INDEX 13
+#define ARM_PC_DWARF_INDEX 15
+#define ARM_SP_PERF_INDEX 13
 
 #if defined(_ASM_ARM64_PERF_REGS_H)
 #define REG(R) (1ULL << PERF_REG_ARM64_ ## R)
@@ -107,6 +121,10 @@
 #define PERF_FRAME_REGISTERS_AARCH64 0
 #endif /* _ASM_ARM64_PERF_REGS_H */
 
+#define AARCH64_SP_DWARF_INDEX 31
+#define AARCH64_PC_DWARF_INDEX 32
+#define AARCH64_SP_PERF_INDEX 31
+
 #if defined(_ASM_ALPHA_PERF_REGS_H)
 /* Everything the kernel can sample.  The callee-saved $9-$15 are not
    in pt_regs.  */
@@ -118,6 +136,10 @@
    different arch, we can't unwind alpha perf sample frames.  */
 #define PERF_FRAME_REGISTERS_ALPHA 0
 #endif /* _ASM_ALPHA_PERF_REGS_H */
+
+#define ALPHA_SP_DWARF_INDEX 30
+#define ALPHA_PC_DWARF_INDEX 31
+#define ALPHA_SP_PERF_INDEX 30
 
 #if defined(_ASM_LOONGARCH_PERF_REGS_H)
 #define REG(R) (1ULL << PERF_REG_LOONGARCH_ ## R)
@@ -134,6 +156,10 @@
    different arch, we can't unwind LoongArch perf sample frames.  */
 #define PERF_FRAME_REGISTERS_LOONGARCH 0
 #endif /* _ASM_LOONGARCH_PERF_REGS_H */
+
+#define LOONGARCH_SP_DWARF_INDEX 3
+#define LOONGARCH_PC_DWARF_INDEX 0
+#define LOONGARCH_SP_PERF_INDEX 3
 
 static inline bool
 generic_sample_sp_pc (const Dwarf_Word *regs, uint32_t n_regs,

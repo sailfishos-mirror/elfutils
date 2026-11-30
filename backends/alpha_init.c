@@ -65,9 +65,12 @@ alpha_init (Elf *elf __attribute__ ((unused)),
   eh->frame_nregs = 65;
   HOOK (eh, set_initial_registers_tid);
   HOOK (eh, set_initial_registers_sample);
+  eh->sp_dwarf_index = ALPHA_SP_DWARF_INDEX;
+  eh->sp_perf_index = ALPHA_SP_PERF_INDEX;
   HOOK (eh, sample_sp_pc);
   /* sample_perf_regs_mapping is default ver  */
   eh->perf_frame_regs_mask = PERF_FRAME_REGISTERS_ALPHA;
+  eh->unwind_frame_nregs = 25; /* expect everything the kernel can sample */
   eh->sysvhash_entrysize = sizeof (Elf64_Xword);
 
   return eh;

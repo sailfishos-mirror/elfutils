@@ -35,20 +35,14 @@
 #include "libebl_CPU.h"
 #include "libebl_PERF_FLAGS.h"
 
-/* The default sample_perf_regs_mapping maps perf register numbers 1:1,
-   which gives the DWARF number for $0-$30.  PERF_REG_ALPHA_PC is 31,
-   which cannot be mistaken for $31 since the kernel does not sample
-   the zero register.  */
-#define SAMPLE_PC 31
-
 bool
 alpha_sample_sp_pc (const Dwarf_Word *regs, uint32_t n_regs,
 		    const int *regs_mapping, size_t n_regs_mapping,
 		    Dwarf_Word *sp, Dwarf_Word *pc)
 {
   return generic_sample_sp_pc (regs, n_regs, regs_mapping, n_regs_mapping,
-			       sp, 30 /* index of sp in dwarf_regs */,
-			       pc, SAMPLE_PC);
+			       sp, ALPHA_SP_DWARF_INDEX,
+			       pc, ALPHA_PC_DWARF_INDEX);
 }
 
 bool
@@ -62,8 +56,12 @@ alpha_set_initial_registers_sample (const Dwarf_Word *regs, uint32_t n_regs,
     if (regs_mapping[i] >= 0 && regs_mapping[i] < 32)
       dwarf_regs[regs_mapping[i]] = regs[i];
 
-  Dwarf_Word pc = dwarf_regs[SAMPLE_PC];
-  dwarf_regs[31] = 0;
+  /* The default sample_perf_regs_mapping maps perf register numbers 1:1,
+     which gives the DWARF number for $0-$30.  PERF_REG_ALPHA_PC is 31,
+     which cannot be mistaken for $31 since the kernel does not sample
+     the zero register.  */
+  Dwarf_Word pc = dwarf_regs[ALPHA_PC_DWARF_INDEX];
+  dwarf_regs[ALPHA_PC_DWARF_INDEX] = 0;
 
   /* The kernel cannot sample the callee-saved $9-$15.  Leave them
      unset so that the unwinder does not use a bogus value.  */

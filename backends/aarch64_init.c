@@ -63,10 +63,13 @@ aarch64_init (Elf *elf __attribute__ ((unused)),
   eh->frame_nregs = 97;
   HOOK (eh, set_initial_registers_tid);
   HOOK (eh, set_initial_registers_sample);
+  eh->sp_dwarf_index = AARCH64_SP_DWARF_INDEX;
+  eh->sp_perf_index = AARCH64_SP_PERF_INDEX;
   HOOK (eh, sample_sp_pc);
   /* sample_perf_regs_mapping is default ver  */
   eh->perf_frame_regs_mask = PERF_FRAME_REGISTERS_AARCH64
       | PERF_FRAME_REGISTERS_ARM; /* XXX try to include 32-bit compat mode regs  */
+  eh->unwind_frame_nregs = 14; /* fewer than frame_nregs needed */
   __libebl_init_cached_regs_mapping (eh);
   HOOK (eh, unwind);
 

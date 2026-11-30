@@ -62,11 +62,14 @@ loongarch_init (Elf *elf __attribute__ ((unused)),
   HOOK (eh, return_value_location);
   HOOK (eh, unwind);
   HOOK (eh, set_initial_registers_sample);
+  eh->sp_dwarf_index = LOONGARCH_SP_DWARF_INDEX;
+  eh->sp_perf_index = LOONGARCH_SP_PERF_INDEX;
   HOOK (eh, sample_sp_pc);
   /* sample_perf_regs_mapping is default ver: after reusing r0's DWARF
      register slot for PC, the DWARF register mapping happens to match the
      perf one  */
   eh->perf_frame_regs_mask = PERF_FRAME_REGISTERS_LOONGARCH;
+  eh->unwind_frame_nregs = 13; /* see libebl_PERF_FLAGS.h for the list.  */
 
   return eh;
 }

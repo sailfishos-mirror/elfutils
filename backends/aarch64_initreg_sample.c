@@ -40,8 +40,8 @@ aarch64_sample_sp_pc (const Dwarf_Word *regs, uint32_t n_regs,
 		      Dwarf_Word *sp, Dwarf_Word *pc)
 {
   return generic_sample_sp_pc (regs, n_regs, regs_mapping, n_regs_mapping,
-			       sp, 31 /* index of sp in dwarf_regs */,
-			       pc, 32 /* index of pc in dwarf_regs */);
+			       sp, AARCH64_SP_DWARF_INDEX,
+			       pc, AARCH64_PC_DWARF_INDEX);
 }
 
 bool

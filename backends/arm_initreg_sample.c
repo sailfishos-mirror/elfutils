@@ -40,8 +40,8 @@ arm_sample_sp_pc (const Dwarf_Word *regs, uint32_t n_regs,
 		  Dwarf_Word *sp, Dwarf_Word *pc)
 {
   return generic_sample_sp_pc (regs, n_regs, regs_mapping, n_regs_mapping,
-			       sp, 13 /* index of sp in dwarf_regs */,
-			       pc, 15 /* index of pc in dwarf_regs */);
+			       sp, ARM_SP_DWARF_INDEX,
+			       pc, ARM_PC_DWARF_INDEX);
 }
 
 /* XXX The default ebl_set_initial_registers_sample implementation can

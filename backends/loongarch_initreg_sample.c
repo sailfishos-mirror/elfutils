@@ -40,8 +40,8 @@ loongarch_sample_sp_pc (const Dwarf_Word *regs, uint32_t n_regs,
 			Dwarf_Word *sp, Dwarf_Word *pc)
 {
   return generic_sample_sp_pc (regs, n_regs, regs_mapping, n_regs_mapping,
-			       sp, 3 /* index of sp in dwarf_regs */,
-			       pc, 0 /* index of pc in dwarf_regs */);
+			       sp, LOONGARCH_SP_DWARF_INDEX,
+			       pc, LOONGARCH_PC_DWARF_INDEX);
 }
 
 bool

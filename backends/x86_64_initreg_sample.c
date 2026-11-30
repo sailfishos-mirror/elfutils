@@ -52,8 +52,8 @@ x86_64_sample_sp_pc (const Dwarf_Word *regs, uint32_t n_regs,
 {
   /* XXX for dwarf_regs indices, compare x86_64_initreg.c */
   return generic_sample_sp_pc (regs, n_regs, regs_mapping, n_regs_mapping,
-			   sp, 7 /* index of sp in dwarf_regs */,
-			   pc, 16 /* index of pc in dwarf_regs */);
+			   sp, X86_64_SP_DWARF_INDEX,
+			   pc, X86_64_PC_DWARF_INDEX);
 }
 
 bool

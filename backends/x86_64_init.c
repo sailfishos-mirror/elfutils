@@ -64,9 +64,12 @@ x86_64_init (Elf *elf __attribute__ ((unused)),
   eh->frame_nregs = 17;
   HOOK (eh, set_initial_registers_tid);
   /* set_initial_registers_sample is default ver  */
+  eh->sp_dwarf_index = X86_64_SP_DWARF_INDEX;
+  eh->sp_perf_index = X86_64_SP_PERF_INDEX;
   HOOK (eh, sample_sp_pc);
   HOOK (eh, sample_perf_regs_mapping);
   eh->perf_frame_regs_mask = PERF_FRAME_REGISTERS_X86_64;
+  eh->unwind_frame_nregs = 17; /* expect everything except FLAGS */
   __libebl_init_cached_regs_mapping (eh);
   HOOK (eh, unwind);
   HOOK (eh, check_reloc_target_type);
