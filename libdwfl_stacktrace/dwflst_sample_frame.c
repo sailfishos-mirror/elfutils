@@ -34,28 +34,50 @@
 
 /* Various functions providing arch-specific info:  */
 
+/* Per-arch constants obtained from libebl, which external users have
+   no access to.  Keep reference Ebl* since we don't have access to an
+   existing Ebl-using workflow from the arch-constant queries.  */
 Ebl *default_ebl = NULL;
 GElf_Half default_ebl_machine = EM_NONE;
+Ebl *other_ebl = NULL;
+GElf_Half other_ebl_machine = EM_NONE;
+
+Ebl *
+get_reference_ebl (GElf_Half machine)
+{
+  /* Overcautious: keep one Ebl* around for answering queries related
+   to current (first queried) machine and a second for answering
+   queries related to another machine (e.g. the 32-bit variant).
+   This limits repeated ebl_closebackend()/ebl_openbackend_machine()
+   thrashing to truly unusual situations.  */
+  if (default_ebl == NULL)
+    {
+      default_ebl_machine = machine;
+      default_ebl = ebl_openbackend_machine(machine);
+    }
+  if (default_ebl != NULL && default_ebl_machine == machine)
+    return default_ebl;
+  if (other_ebl != NULL && other_ebl_machine != machine)
+    {
+      ebl_closebackend(other_ebl);
+      other_ebl = NULL;
+    }
+  if (other_ebl == NULL)
+    {
+      other_ebl_machine = machine;
+      other_ebl = ebl_openbackend_machine(machine);
+    }
+  if (other_ebl != NULL && other_ebl_machine == machine)
+    return other_ebl;
+  return 0;
+}
 
 uint64_t
 dwflst_perf_sample_preferred_regs_mask (GElf_Half machine)
 {
-  /* XXX The most likely case is that this will only be called once,
-     for the current architecture.  So we keep one Ebl* around for
-     answering this query and replace it in the unlikely case of
-     getting called with different architectures.  */
-  if (default_ebl != NULL && default_ebl_machine != machine)
-    {
-      ebl_closebackend(default_ebl);
-      default_ebl = NULL;
-    }
-  if (default_ebl == NULL)
-    {
-      default_ebl = ebl_openbackend_machine(machine);
-      default_ebl_machine = machine;
-    }
-  if (default_ebl != NULL)
-    return ebl_perf_frame_regs_mask (default_ebl);
+  Ebl *ebl = get_reference_ebl(machine);
+  if (ebl != NULL)
+    return ebl_perf_frame_regs_mask (ebl);
   return 0;
 }
 
@@ -75,83 +97,53 @@ dwflst_arch_from_uname (const char *umachine)
     return EM_ALPHA;
   else if (strncmp(umachine, "loongarch", 9) == 0)
     return EM_LOONGARCH;
-  /* XXX Other architectures not yet supported. */
+  /* XXX Other architectures not yet supported.
+     The list of supported arches above should match
+     arch backends defining ebl->perf_frame_regs_mask.  */
   return EM_NONE;
 }
-
-/* XXX The per-machine switches suggest the following implementations
-   could be folded into backends/, but we would need to create a Ebl
-   to handle the dispatch:  */
 
 uint32_t
 dwflst_arch_expected_frame_nregs (GElf_Half machine)
 {
-  /* For aarch64, we actually use fewer than ebl->frame_nregs to unwind:  */
-  if (machine == EM_AARCH64)
-    return 14;
-  if (machine == EM_ARM)
-    return 16;
-  /* On alpha, expect everything the kernel can sample:  */
-  if (machine == EM_ALPHA)
-    return 25;
-  /* On x86, expect everything except FLAGS:  */
-  if (machine == EM_X86_64 || machine == EM_386)
-    /* XXX An external user of the library can't access the Ebl, hence
-       can't conveniently provide it to us it here.  We provide the
-       constant directly rather than initializing a new Ebl.  */
-    return machine == EM_X86_64 ? 17 : 9;
-    /* return ebl_frame_nregs(ebl); */
-  if (machine == EM_LOONGARCH)
-    return 13;  /* See libebl_PERF_FLAGS.h for the list.  */
-  /* XXX Other architectures are not supported yet.
-     In general, it's fine to be on the permissive side here
-     for a minimum expected number of registers.  */
+  Ebl *ebl = get_reference_ebl(machine);
+  if (ebl != NULL)
+    return ebl_unwind_frame_nregs (ebl);
   return 0;
 }
 
 int
 dwflst_arch_sp_dwarf_reg (GElf_Half machine, bool force_abi32)
 {
-  switch (machine) {
-  case EM_X86_64:
-    return force_abi32 ? 4 : 7;
-  case EM_386:
-    return 4;
-  case EM_ARM:
-    return 13;
-  case EM_AARCH64:
-    return force_abi32 ? 13 : 31;
-  case EM_ALPHA:
-    return 30;
-  case EM_LOONGARCH:
-    return 3;
-  default:
-    /* XXX Other architectures are not supported yet.  */
+  /* XXX Note force_abi32 must cause a switch from
+     EM_X86_64 to EM_386 and
+     EM_AARCH64 to EM_ARM in particular. */
+  if (machine == EM_X86_64 && force_abi32)
+    machine = EM_386;
+  else if (machine == EM_AARCH64 && force_abi32)
+    machine = EM_ARM;
+
+  Ebl *ebl = get_reference_ebl(machine);
+  if (ebl == NULL)
     return -1;
-  }
+  return ebl_sp_dwarf_index (ebl);
 }
 
 int
 dwflst_arch_sp_perf_reg (GElf_Half machine,
 			 uint64_t perf_regs_mask, bool is_abi32)
 {
-  int sp_perf_index;
-  if (machine == EM_X86_64 || machine == EM_386)
-    sp_perf_index = 7; /* uniform on 32/64-bit abi */
-    /* compare backends/x86_initreg_sample.c;
-       for dwarf_index, would be (is_abi32 ? 4 : 7) */
-  else if (machine == EM_ARM || machine == EM_AARCH64)
-    sp_perf_index = (is_abi32 ? 13 : 31);
-    /* basic linear mapping of perf_regs<->dwarf_regs */
-  else if (machine == EM_ALPHA)
-    sp_perf_index = 30;
-    /* PERF_REG_ALPHA_SP */
-  else if (machine == EM_LOONGARCH)
-    sp_perf_index = 3;
-    /* perf_regs<->dwarf_regs mapping also linear */
-  else
-    /* XXX Other architectures are not supported yet.  */
+  /* XXX Note is_abi32 must cause a switch between
+     EM_ARM and EM_AARCH64 in particular. */
+  if (machine == EM_AARCH64 && is_abi32)
+    machine = EM_ARM;
+  else if (machine == EM_ARM && !is_abi32)
+    machine = EM_AARCH64;
+
+  Ebl *ebl = get_reference_ebl(machine);
+  if (ebl == NULL)
     return -1;
+  int sp_perf_index = ebl_sp_perf_index (ebl);
 
   if (perf_regs_mask == 0)
     /* Assume all registers present:  */
