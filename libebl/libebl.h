@@ -340,6 +340,20 @@ extern bool ebl_set_initial_registers_tid (Ebl *ebl,
 extern size_t ebl_frame_nregs (Ebl *ebl)
   __nonnull_attribute__ (1);
 
+/* Return minimal expected number of registers for stack sample
+   unwinding on EBL architecture.  */
+extern size_t ebl_unwind_frame_nregs (Ebl *ebl)
+  __nonnull_attribute__ (1);
+
+/* Index of stack address in dwarf_regs for EBL architecture.  */
+extern int ebl_sp_dwarf_index (Ebl *ebl)
+  __nonnull_attribute__ (1);
+
+/* Index of stack address in a linux perf_events register sample
+   (assuming all registers are included) on EBL architecture.  */
+extern int ebl_sp_perf_index (Ebl *ebl)
+  __nonnull_attribute__ (1);
+
 /* Callback to set process data from a register sample.  For each item
    in REGS, the REGS_MAPPING array specifies its position in the full
    register file expected by the DWARF infrastructure.  */

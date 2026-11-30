@@ -51,6 +51,24 @@ ebl_frame_nregs (Ebl *ebl)
   return ebl->frame_nregs;
 }
 
+size_t
+ebl_unwind_frame_nregs (Ebl *ebl)
+{
+  return ebl->unwind_frame_nregs;
+}
+
+int
+ebl_sp_dwarf_index (Ebl *ebl)
+{
+  return ebl->sp_dwarf_index;
+}
+
+int
+ebl_sp_perf_index (Ebl *ebl)
+{
+  return ebl->sp_perf_index;
+}
+
 GElf_Addr
 ebl_func_addr_mask (Ebl *ebl)
 {

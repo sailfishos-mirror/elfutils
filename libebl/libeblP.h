@@ -60,6 +60,18 @@ struct ebl
      Ebl architecture can unwind iff FRAME_NREGS > 0.  */
   size_t frame_nregs;
 
+  /* Number of registers required for unwinding externally provided
+     stack sample data.  */
+  size_t unwind_frame_nregs;
+
+  /* Index of the stack pointer register within dwarf_regs
+     ordering.  */
+  size_t sp_dwarf_index;
+
+  /* Index of the stack pointer register within linux perf_regs
+     ordering.  */
+  size_t sp_perf_index;
+
   /* Preferred sample_regs_user mask to request from linux perf_events
      to allow unwinding.  Ebl architecture supports unwinding from
      perf_events sample data iff PERF_FRAME_REGS_MASK > 0.  */
