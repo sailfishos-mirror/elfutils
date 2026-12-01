@@ -1,6 +1,6 @@
 /* Conversion functions for versioning information.
    Copyright (C) 1998, 1999, 2000, 2002, 2003, 2015 Red Hat, Inc.
-   Copyright (C) 2022 Mark J. Wielaard <mark@klomp.org>
+   Copyright (C) 2022, 2026 Mark J. Wielaard <mark@klomp.org>
    This file is part of elfutils.
    Written by Ulrich Drepper <drepper@redhat.com>, 1998.
 
@@ -43,8 +43,8 @@ elf_cvt_Verdef (void *dest, const void *src, size_t len, int encode)
      use the data in the buffer; if not, we have to decode the data before
      using it.  */
   size_t def_offset = 0;
-  GElf_Verdef *ddest;
-  GElf_Verdef *dsrc;
+  char *ddest;
+  const char *dsrc;
 
   /* We rely on the types being all the same size.  */
   eu_static_assert (sizeof (GElf_Verdef) == sizeof (Elf32_Verdef));
@@ -63,96 +63,136 @@ elf_cvt_Verdef (void *dest, const void *src, size_t len, int encode)
   do
     {
       size_t aux_offset;
-      GElf_Verdaux *asrc;
+      const char *asrc;
 
       /* Test for correct offset.  */
       if (def_offset > len
-	  || len - def_offset < sizeof (GElf_Verdef)
-	  || (def_offset & (__alignof__ (GElf_Verdef) - 1)) != 0)
+	  || len - def_offset < sizeof (GElf_Verdef))
 	return;
 
       /* Work the tree from the first record.  */
-      ddest = (GElf_Verdef *) ((char *) dest + def_offset);
-      dsrc = (GElf_Verdef *) ((char *) src + def_offset);
+      ddest = (char *) dest + def_offset;
+      dsrc = (const char *) src + def_offset;
 
       /* Decode first if necessary.  */
       if (! encode)
 	{
-	  ddest->vd_version = bswap_16 (dsrc->vd_version);
-	  ddest->vd_flags = bswap_16 (dsrc->vd_flags);
-	  ddest->vd_ndx = bswap_16 (dsrc->vd_ndx);
-	  ddest->vd_cnt = bswap_16 (dsrc->vd_cnt);
-	  ddest->vd_hash = bswap_32 (dsrc->vd_hash);
-	  ddest->vd_aux = bswap_32 (dsrc->vd_aux);
-	  ddest->vd_next = bswap_32 (dsrc->vd_next);
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_version),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_version))));
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_flags),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_flags))));
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_ndx),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_ndx))));
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_cnt),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_cnt))));
+	  STORE (32, ddest + offsetof (GElf_Verdef, vd_hash),
+		 bswap_32 (FETCH (32,
+				  dsrc + offsetof (GElf_Verdef, vd_hash))));
+	  STORE (32, ddest + offsetof (GElf_Verdef, vd_aux),
+		 bswap_32 (FETCH (32,
+				  dsrc + offsetof (GElf_Verdef, vd_aux))));
+	  STORE (32, ddest + offsetof (GElf_Verdef, vd_next),
+		 bswap_32 (FETCH (32,
+				  dsrc + offsetof (GElf_Verdef, vd_next))));
 
-	  if (ddest->vd_aux > len - def_offset)
+	  if (FETCH (32, ddest + offsetof (GElf_Verdef, vd_aux))
+	      > len - def_offset)
 	    return;
-	  aux_offset = def_offset + ddest->vd_aux;
+	  aux_offset = def_offset;
+	  aux_offset += FETCH (32, ddest + offsetof (GElf_Verdef, vd_aux));
 	}
       else
 	{
-	  if (dsrc->vd_aux > len - def_offset)
+	  if (FETCH (32, dsrc + offsetof (GElf_Verdef, vd_aux))
+	      > len - def_offset)
 	    return;
-	  aux_offset = def_offset + dsrc->vd_aux;
+	  aux_offset = def_offset;
+	  aux_offset += FETCH (32, dsrc + offsetof (GElf_Verdef, vd_aux));
 	}
 
       /* Handle all the auxiliary records belonging to this definition.  */
       do
 	{
-	  GElf_Verdaux *adest;
+	  char *adest;
 
 	  /* Test for correct offset.  */
 	  if (aux_offset > len
-	      || len - aux_offset < sizeof (GElf_Verdaux)
-	      || (aux_offset & (__alignof__ (GElf_Verdaux) - 1)) != 0)
+	      || len - aux_offset < sizeof (GElf_Verdaux))
 	    return;
 
-	  adest = (GElf_Verdaux *) ((char *) dest + aux_offset);
-	  asrc = (GElf_Verdaux *) ((char *) src + aux_offset);
+	  adest = (char *) dest + aux_offset;
+	  asrc = (const char *) src + aux_offset;
 
 	  if (encode)
 	    {
-	      if (asrc->vda_next > len - aux_offset)
+	      if (FETCH (32, asrc + offsetof (GElf_Verdaux, vda_next))
+		  > len - aux_offset)
 		return;
-	      aux_offset += asrc->vda_next;
+	      aux_offset += FETCH (32,
+				   asrc + offsetof (GElf_Verdaux, vda_next));
 	    }
 
-	  adest->vda_name = bswap_32 (asrc->vda_name);
-	  adest->vda_next = bswap_32 (asrc->vda_next);
+	  STORE (32, adest + offsetof (GElf_Verdaux, vda_name),
+		 bswap_32 (FETCH (32,
+				  asrc + offsetof (GElf_Verdaux, vda_name))));
+	  STORE (32, adest + offsetof (GElf_Verdaux, vda_next),
+		 bswap_32 (FETCH (32,
+				  asrc + offsetof (GElf_Verdaux, vda_next))));
 
 	  if (! encode)
 	    {
-	      if (adest->vda_next > len - aux_offset)
+	      if (FETCH (32, adest + offsetof (GElf_Verdaux, vda_next))
+		  > len - aux_offset)
 		return;
-	      aux_offset += adest->vda_next;
+	      aux_offset += FETCH (32,
+				   adest + offsetof (GElf_Verdaux, vda_next));
 	    }
 	}
-      while (asrc->vda_next != 0);
+      while (FETCH (32, asrc + offsetof (GElf_Verdaux, vda_next)) != 0);
 
       /* Encode now if necessary.  */
       if (encode)
 	{
-	  if (dsrc->vd_next > len - def_offset)
+	  if (FETCH (32, dsrc + offsetof (GElf_Verdef, vd_next))
+	      > len - def_offset)
 	    return;
-	  def_offset += dsrc->vd_next;
+	  def_offset += FETCH (32, dsrc + offsetof (GElf_Verdef, vd_next));
 
-	  ddest->vd_version = bswap_16 (dsrc->vd_version);
-	  ddest->vd_flags = bswap_16 (dsrc->vd_flags);
-	  ddest->vd_ndx = bswap_16 (dsrc->vd_ndx);
-	  ddest->vd_cnt = bswap_16 (dsrc->vd_cnt);
-	  ddest->vd_hash = bswap_32 (dsrc->vd_hash);
-	  ddest->vd_aux = bswap_32 (dsrc->vd_aux);
-	  ddest->vd_next = bswap_32 (dsrc->vd_next);
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_version),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_version))));
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_flags),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_flags))));
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_ndx),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_ndx))));
+	  STORE (16, ddest + offsetof (GElf_Verdef, vd_cnt),
+		 bswap_16 (FETCH (16,
+				  dsrc + offsetof (GElf_Verdef, vd_cnt))));
+	  STORE (32, ddest + offsetof (GElf_Verdef, vd_hash),
+		 bswap_32 (FETCH (32,
+				  dsrc + offsetof (GElf_Verdef, vd_hash))));
+	  STORE (32, ddest + offsetof (GElf_Verdef, vd_aux),
+		 bswap_32 (FETCH (32,
+				  dsrc + offsetof (GElf_Verdef, vd_aux))));
+	  STORE (32, ddest + offsetof (GElf_Verdef, vd_next),
+		 bswap_32 (FETCH (32,
+				  dsrc + offsetof (GElf_Verdef, vd_next))));
 	}
       else
 	{
-	  if (ddest->vd_next > len - def_offset)
+	  if (FETCH (32, ddest + offsetof (GElf_Verdef, vd_next))
+	      > len - def_offset)
 	    return;
-	  def_offset += ddest->vd_next;
+	  def_offset += FETCH (32, ddest + offsetof (GElf_Verdef, vd_next));
 	}
     }
-  while (dsrc->vd_next != 0);
+  while (FETCH (32, dsrc + offsetof (GElf_Verdef, vd_next)) != 0);
 }
 
 
@@ -166,8 +206,8 @@ elf_cvt_Verneed (void *dest, const void *src, size_t len, int encode)
      use the data in the buffer; if not, we have to decode the data before
      using it.  */
   size_t need_offset = 0;
-  GElf_Verneed *ndest;
-  GElf_Verneed *nsrc;
+  char *ndest;
+  const char *nsrc;
 
   /* We rely on the types being all the same size.  */
   eu_static_assert (sizeof (GElf_Verneed) == sizeof (Elf32_Verneed));
@@ -186,93 +226,131 @@ elf_cvt_Verneed (void *dest, const void *src, size_t len, int encode)
   do
     {
       size_t aux_offset;
-      GElf_Vernaux *asrc;
+      const char *asrc;
 
       /* Test for correct offset.  */
       if (need_offset > len
-	  || len - need_offset < sizeof (GElf_Verneed)
-	  || (need_offset & (__alignof__ (GElf_Verneed) - 1)) != 0)
+	  || len - need_offset < sizeof (GElf_Verneed))
 	return;
 
       /* Work the tree from the first record.  */
-      ndest = (GElf_Verneed *) ((char *) dest + need_offset);
-      nsrc = (GElf_Verneed *) ((char *) src + need_offset);
+      ndest = (char *) dest + need_offset;
+      nsrc = (const char *) src + need_offset;
 
       /* Decode first if necessary.  */
       if (! encode)
 	{
-	  ndest->vn_version = bswap_16 (nsrc->vn_version);
-	  ndest->vn_cnt = bswap_16 (nsrc->vn_cnt);
-	  ndest->vn_file = bswap_32 (nsrc->vn_file);
-	  ndest->vn_aux = bswap_32 (nsrc->vn_aux);
-	  ndest->vn_next = bswap_32 (nsrc->vn_next);
+	  STORE (16, ndest + offsetof (GElf_Verneed, vn_version),
+		 bswap_16 (FETCH (16,
+				  nsrc + offsetof (GElf_Verneed, vn_version))));
+	  STORE (16, ndest + offsetof (GElf_Verneed, vn_cnt),
+		 bswap_16 (FETCH (16,
+				  nsrc + offsetof (GElf_Verneed, vn_cnt))));
+	  STORE (32, ndest + offsetof (GElf_Verneed, vn_file),
+		 bswap_32 (FETCH (32,
+				  nsrc + offsetof (GElf_Verneed, vn_file))));
+	  STORE (32, ndest + offsetof (GElf_Verneed, vn_aux),
+		 bswap_32 (FETCH (32,
+				  nsrc + offsetof (GElf_Verneed, vn_aux))));
+	  STORE (32, ndest + offsetof (GElf_Verneed, vn_next),
+		 bswap_32 (FETCH (32,
+				  nsrc + offsetof (GElf_Verneed, vn_next))));
 
-	  if (ndest->vn_aux > len - need_offset)
+	  if (FETCH (32, ndest + offsetof (GElf_Verneed, vn_aux))
+	      > len - need_offset)
 	    return;
-	  aux_offset = need_offset + ndest->vn_aux;
+	  aux_offset = need_offset;
+	  aux_offset += FETCH (32, ndest + offsetof (GElf_Verneed, vn_aux));
 	}
       else
 	{
-	  if (nsrc->vn_aux > len - need_offset)
+	  if (FETCH (32, nsrc + offsetof (GElf_Verneed, vn_aux))
+	      > len - need_offset)
 	    return;
-	  aux_offset = need_offset + nsrc->vn_aux;
+	  aux_offset = need_offset;
+	  aux_offset += FETCH (32, nsrc + offsetof (GElf_Verneed, vn_aux));
 	}
 
       /* Handle all the auxiliary records belonging to this requirement.  */
       do
 	{
-	  GElf_Vernaux *adest;
+	  char *adest;
 
 	  /* Test for correct offset.  */
 	  if (aux_offset > len
-	      || len - aux_offset < sizeof (GElf_Vernaux)
-	      || (aux_offset & (__alignof__ (GElf_Vernaux) - 1)) != 0)
+	      || len - aux_offset < sizeof (GElf_Vernaux))
 	    return;
 
-	  adest = (GElf_Vernaux *) ((char *) dest + aux_offset);
-	  asrc = (GElf_Vernaux *) ((char *) src + aux_offset);
+	  adest = (char *) dest + aux_offset;
+	  asrc = (const char *) src + aux_offset;
 
 	  if (encode)
 	    {
-	      if (asrc->vna_next > len - aux_offset)
+	      if (FETCH (32, asrc + offsetof (GElf_Vernaux, vna_next))
+		  > len - aux_offset)
 		return;
-	      aux_offset += asrc->vna_next;
+	      aux_offset += FETCH (32,
+				   asrc + offsetof (GElf_Vernaux, vna_next));
 	    }
 
-	  adest->vna_hash = bswap_32 (asrc->vna_hash);
-	  adest->vna_flags = bswap_16 (asrc->vna_flags);
-	  adest->vna_other = bswap_16 (asrc->vna_other);
-	  adest->vna_name = bswap_32 (asrc->vna_name);
-	  adest->vna_next = bswap_32 (asrc->vna_next);
+	  STORE (32, adest + offsetof (GElf_Vernaux, vna_hash),
+		 bswap_32 (FETCH (32,
+				  asrc + offsetof (GElf_Vernaux, vna_hash))));
+	  STORE (16, adest + offsetof (GElf_Vernaux, vna_flags),
+		 bswap_16 (FETCH (16,
+				  asrc + offsetof (GElf_Vernaux, vna_flags))));
+	  STORE (16, adest + offsetof (GElf_Vernaux, vna_other),
+		 bswap_16 (FETCH (16,
+				  asrc + offsetof (GElf_Vernaux, vna_other))));
+	  STORE (32, adest + offsetof (GElf_Vernaux, vna_name),
+		 bswap_32 (FETCH (32,
+				  asrc + offsetof (GElf_Vernaux, vna_name))));
+	  STORE (32, adest + offsetof (GElf_Vernaux, vna_next),
+		 bswap_32 (FETCH (32,
+				  asrc + offsetof (GElf_Vernaux, vna_next))));
 
 	  if (! encode)
 	    {
-	      if (adest->vna_next > len - aux_offset)
+	      if (FETCH (32, adest + offsetof (GElf_Vernaux, vna_next))
+		  > len - aux_offset)
 		return;
-	      aux_offset += adest->vna_next;
+	      aux_offset += FETCH (32,
+				   adest + offsetof (GElf_Vernaux, vna_next));
 	    }
 	}
-      while (asrc->vna_next != 0);
+      while (FETCH (32, asrc + offsetof (GElf_Vernaux, vna_next)) != 0);
 
       /* Encode now if necessary.  */
       if (encode)
 	{
-	  if (nsrc->vn_next > len - need_offset)
+	  if (FETCH (32, nsrc + offsetof (GElf_Verneed, vn_next))
+	      > len - need_offset)
 	    return;
-	  need_offset += nsrc->vn_next;
+	  need_offset += FETCH (32, nsrc + offsetof (GElf_Verneed, vn_next));
 
-	  ndest->vn_version = bswap_16 (nsrc->vn_version);
-	  ndest->vn_cnt = bswap_16 (nsrc->vn_cnt);
-	  ndest->vn_file = bswap_32 (nsrc->vn_file);
-	  ndest->vn_aux = bswap_32 (nsrc->vn_aux);
-	  ndest->vn_next = bswap_32 (nsrc->vn_next);
+	  STORE (16, ndest + offsetof (GElf_Verneed, vn_version),
+		 bswap_16 (FETCH (16,
+				  nsrc + offsetof (GElf_Verneed, vn_version))));
+	  STORE (16, ndest + offsetof (GElf_Verneed, vn_cnt),
+		 bswap_16 (FETCH (16,
+				  nsrc + offsetof (GElf_Verneed, vn_cnt))));
+	  STORE (32, ndest + offsetof (GElf_Verneed, vn_file),
+		 bswap_32 (FETCH (32,
+				  nsrc + offsetof (GElf_Verneed, vn_file))));
+	  STORE (32, ndest + offsetof (GElf_Verneed, vn_aux),
+		 bswap_32 (FETCH (32,
+				  nsrc + offsetof (GElf_Verneed, vn_aux))));
+	  STORE (32, ndest + offsetof (GElf_Verneed, vn_next),
+		 bswap_32 (FETCH (32,
+				  nsrc + offsetof (GElf_Verneed, vn_next))));
 	}
       else
 	{
-	  if (ndest->vn_next > len - need_offset)
+	  if (FETCH (32, ndest + offsetof (GElf_Verneed, vn_next))
+	      > len - need_offset)
 	    return;
-	  need_offset += ndest->vn_next;
+	  need_offset += FETCH (32, ndest + offsetof (GElf_Verneed, vn_next));
 	}
     }
-  while (nsrc->vn_next != 0);
+  while (FETCH (32, nsrc + offsetof (GElf_Verneed, vn_next)) != 0);
 }
