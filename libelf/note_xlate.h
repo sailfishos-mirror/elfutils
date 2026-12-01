@@ -1,5 +1,6 @@
 /* Conversion functions for notes.
    Copyright (C) 2007, 2009, 2014, 2018 Red Hat, Inc.
+   Copyright (C) 2026 Mark J. Wielaard <mark@klomp.org>
    This file is part of elfutils.
 
    This file is free software; you can redistribute it and/or modify
@@ -39,38 +40,38 @@ elf_cvt_note (void *dest, const void *src, size_t len, int encode,
       /* Convert the header.  */
       (1 ? Elf32_cvt_Nhdr : Elf64_cvt_Nhdr) (dest, src, sizeof (Elf32_Nhdr),
 					     encode);
-      const Elf32_Nhdr *n = encode ? src : dest;
+      const char *n = encode ? src : dest;
 
-      size_t note_len = sizeof *n;
+      size_t note_len = sizeof (Elf32_Nhdr);
 
       /* desc needs to be aligned.  */
-      note_len += n->n_namesz;
+      note_len += FETCH (32, n + offsetof (Elf32_Nhdr, n_namesz));
       note_len = nhdr8 ? NOTE_ALIGN8 (note_len) : NOTE_ALIGN4 (note_len);
-      if (note_len > len || note_len < sizeof *n)
+      if (note_len > len || note_len < sizeof (Elf32_Nhdr))
 	{
 	  /* Header was translated, nothing else.  */
-	  len -= sizeof *n;
-	  src += sizeof *n;
-	  dest += sizeof *n;
+	  len -= sizeof (Elf32_Nhdr);
+	  src += sizeof (Elf32_Nhdr);
+	  dest += sizeof (Elf32_Nhdr);
 	  break;
 	}
 
       /* data as a whole needs to be aligned.  */
-      note_len += n->n_descsz;
+      note_len += FETCH (32, n + offsetof (Elf32_Nhdr, n_descsz));
       note_len = nhdr8 ? NOTE_ALIGN8 (note_len) : NOTE_ALIGN4 (note_len);
-      if (note_len > len || note_len < sizeof *n)
+      if (note_len > len || note_len < sizeof (Elf32_Nhdr))
 	{
 	  /* Header was translated, nothing else.  */
-	  len -= sizeof *n;
-	  src += sizeof *n;
-	  dest += sizeof *n;
+	  len -= sizeof (Elf32_Nhdr);
+	  src += sizeof (Elf32_Nhdr);
+	  dest += sizeof (Elf32_Nhdr);
 	  break;
 	}
 
       /* Copy or skip the note data.  */
-      size_t note_data_len = note_len - sizeof *n;
-      src += sizeof *n;
-      dest += sizeof *n;
+      size_t note_data_len = note_len - sizeof (Elf32_Nhdr);
+      src += sizeof (Elf32_Nhdr);
+      dest += sizeof (Elf32_Nhdr);
       if (src != dest)
 	memcpy (dest, src, note_data_len);
 
