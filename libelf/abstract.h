@@ -1,5 +1,6 @@
 /* Abstract description of component ELF types.
    Copyright (C) 1998, 1999, 2000, 2002, 2004, 2007, 2015 Red Hat, Inc.
+   Copyright (C) 2026 Mark J. Wielaard <mark@klomp.org>
    This file is part of elfutils.
    Written by Ulrich Drepper <drepper@redhat.com>, 1998.
 
@@ -31,7 +32,8 @@
 #define Ehdr(Bits, Ext) \
 START (Bits, Ehdr, Ext##Ehdr)						      \
   TYPE_EXTRA (unsigned char e_ident[EI_NIDENT];)			      \
-  TYPE_XLATE (memmove (tdest->e_ident, tsrc->e_ident, EI_NIDENT);)	      \
+  TYPE_XLATE (memmove (tdest + offsetof (XLATE_TYPE, e_ident),		      \
+		       tsrc + offsetof (XLATE_TYPE, e_ident), EI_NIDENT);)    \
   TYPE_NAME (ElfW2(Bits, Ext##Half), e_type)				      \
   TYPE_NAME (ElfW2(Bits, Ext##Half), e_machine)				      \
   TYPE_NAME (ElfW2(Bits, Ext##Word), e_version)				      \
@@ -114,18 +116,22 @@ START (32, Sym, Ext##Sym)						      \
   TYPE_NAME (ElfW2(32, Ext##Addr), st_value)				      \
   TYPE_NAME (ElfW2(32, Ext##Word), st_size)				      \
   TYPE_EXTRA (unsigned char st_info;)					      \
-  TYPE_XLATE (tdest->st_info = tsrc->st_info;)				      \
+  TYPE_XLATE (tdest[offsetof (XLATE_TYPE, st_info)]			      \
+              = tsrc[offsetof (XLATE_TYPE, st_info)];)			      \
   TYPE_EXTRA (unsigned char st_other;)					      \
-  TYPE_XLATE (tdest->st_other = tsrc->st_other;)			      \
+  TYPE_XLATE (tdest[offsetof (XLATE_TYPE, st_other)]			      \
+              = tsrc[offsetof (XLATE_TYPE, st_other)];)			      \
   TYPE_NAME (ElfW2(32, Ext##Half), st_shndx)				      \
 END (32, Ext##Sym)
 #define Sym64(Ext) \
 START (64, Sym, Ext##Sym)						      \
   TYPE_NAME (ElfW2(64, Ext##Word), st_name)				      \
   TYPE_EXTRA (unsigned char st_info;)					      \
-  TYPE_XLATE (tdest->st_info = tsrc->st_info;)				      \
+  TYPE_XLATE (tdest[offsetof (XLATE_TYPE, st_info)]			      \
+              = tsrc[offsetof (XLATE_TYPE, st_info)];)			      \
   TYPE_EXTRA (unsigned char st_other;)					      \
-  TYPE_XLATE (tdest->st_other = tsrc->st_other;)			      \
+  TYPE_XLATE (tdest[offsetof (XLATE_TYPE, st_other)]			      \
+              = tsrc[offsetof (XLATE_TYPE, st_other)];)			      \
   TYPE_NAME (ElfW2(64, Ext##Half), st_shndx)				      \
   TYPE_NAME (ElfW2(64, Ext##Addr), st_value)				      \
   TYPE_NAME (ElfW2(64, Ext##Xword), st_size)				      \
@@ -179,7 +185,8 @@ START (32, Dyn, Ext##Dyn)						      \
   TYPE_EXTRA (union {)							      \
   TYPE_EXTRA (ElfW2(32, Ext##Word) d_val;)				      \
   TYPE_EXTRA (ElfW2(32, Ext##Addr) d_ptr;)				      \
-  TYPE_XLATE (Elf32_cvt_Addr1 (&tdest->d_un.d_val, &tsrc->d_un.d_val);)	      \
+  TYPE_XLATE (Elf32_cvt_Addr1 (tdest + offsetof (XLATE_TYPE, d_un.d_val),     \
+			       tsrc + offsetof (XLATE_TYPE, d_un.d_val));)    \
   TYPE_EXTRA (ElfW2(32, Ext##Off) d_off;)				      \
   TYPE_EXTRA (} d_un;)							      \
 END (32, Ext##Dyn)
@@ -189,7 +196,8 @@ START (64, Dyn, Ext##Dyn)						      \
   TYPE_EXTRA (union {)							      \
   TYPE_EXTRA (ElfW2(64, Ext##Xword) d_val;)				      \
   TYPE_EXTRA (ElfW2(64, Ext##Addr) d_ptr;)				      \
-  TYPE_XLATE (Elf64_cvt_Addr1 (&tdest->d_un.d_val, &tsrc->d_un.d_val);)	      \
+  TYPE_XLATE (Elf64_cvt_Addr1 (tdest + offsetof (XLATE_TYPE, d_un.d_val),     \
+			       tsrc + offsetof (XLATE_TYPE, d_un.d_val));)    \
   TYPE_EXTRA (} d_un;)							      \
 END (64, Ext##Dyn)
 
@@ -299,7 +307,8 @@ START (32, auxv_t, Ext##auxv_t)						      \
   TYPE_NAME (ElfW2(32, Ext##Word), a_type)				      \
   TYPE_EXTRA (union {)							      \
   TYPE_EXTRA (ElfW2(32, Ext##Word) a_val;)				      \
-  TYPE_XLATE (Elf32_cvt_Addr1 (&tdest->a_un.a_val, &tsrc->a_un.a_val);)	      \
+  TYPE_XLATE (Elf32_cvt_Addr1 (tdest + offsetof (XLATE_TYPE, a_un.a_val),     \
+			       tsrc + offsetof (XLATE_TYPE, a_un.a_val));)    \
   TYPE_EXTRA (} a_un;)							      \
 END (32, Ext##auxv_t)
 #define auxv_t64(Ext) \
@@ -307,7 +316,8 @@ START (64, auxv_t, Ext##auxv_t)						      \
   TYPE_NAME (ElfW2(64, Ext##Xword), a_type)				      \
   TYPE_EXTRA (union {)							      \
   TYPE_EXTRA (ElfW2(64, Ext##Xword) a_val;)				      \
-  TYPE_XLATE (Elf64_cvt_Addr1 (&tdest->a_un.a_val, &tsrc->a_un.a_val);)	      \
+  TYPE_XLATE (Elf64_cvt_Addr1 (tdest + offsetof (XLATE_TYPE, a_un.a_val),     \
+			       tsrc + offsetof (XLATE_TYPE, a_un.a_val));)    \
   TYPE_EXTRA (} a_un;)							      \
 END (64, Ext##auxv_t)
 

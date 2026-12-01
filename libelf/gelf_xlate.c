@@ -1,6 +1,6 @@
 /* Transformation functions for ELF data types.
    Copyright (C) 1998,1999,2000,2002,2004,2005,2006,2007,2015 Red Hat, Inc.
-   Copyright (C) 2022 Mark J. Wielaard <mark@klomp.org>
+   Copyright (C) 2022, 2026 Mark J. Wielaard <mark@klomp.org>
    This file is part of elfutils.
    Written by Ulrich Drepper <drepper@redhat.com>, 1998.
 
@@ -126,11 +126,12 @@ static void
   static void								      \
   ElfW2 (Bits, cvt_##Name) (void *dest, const void *src, size_t len,	      \
 			    int encode __attribute__ ((unused)))	      \
-  { ElfW2(Bits, Name) *tdest = (ElfW2(Bits, Name) *) dest;		      \
-    ElfW2(Bits, Name) *tsrc = (ElfW2(Bits, Name) *) src;		      \
+  { char *tdest = (char *) dest;					      \
+    const char *tsrc = (const char *) src;				      \
+    typedef ElfW2(Bits, Name) XLATE_TYPE;				      \
     size_t sz = sizeof (ElfW2(Bits, Name));				      \
     size_t n;								      \
-    for (n = len / sz; n > 0; ++tdest, ++tsrc, --n) {
+    for (n = len / sz; n > 0; tdest += sz, tsrc += sz, --n) {
 #define END(Bits, Name)							      \
     }									      \
     if (len % sz > 0) /* Cannot convert partial structures, just copy. */     \
@@ -139,7 +140,9 @@ static void
 #define TYPE_EXTRA(Code)
 #define TYPE_XLATE(Code) Code
 #define TYPE_NAME(Type, Name) TYPE_NAME2 (Type, Name)
-#define TYPE_NAME2(Type, Name) Type##1 (&tdest->Name, &tsrc->Name);
+#define TYPE_NAME2(Type, Name)						      \
+  Type##1 (tdest + offsetof (XLATE_TYPE, Name),				      \
+	   tsrc + offsetof (XLATE_TYPE, Name));
 #define TYPE(Name, Bits) TYPE2 (Name, Bits)
 #define TYPE2(Name, Bits) TYPE3 (Name##Bits)
 #define TYPE3(Name) Name (cvt_)
