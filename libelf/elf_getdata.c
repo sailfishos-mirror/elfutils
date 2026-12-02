@@ -387,7 +387,7 @@ __libelf_set_rawdata_wrlock (Elf_Scn *scn)
      at least an ehdr this will only trigger for alignment values > 64
      which should be uncommon.  */
   align = align ?: 1;
-  if (type != SHT_NOBITS && align > offset)
+  if (type != SHT_NOBITS && align > offset && offset != 0)
     {
       /* Align the offset to the next power of two. Uses algorithm from
          https://graphics.stanford.edu/~seander/bithacks.html#RoundUpPowerOf2 */
