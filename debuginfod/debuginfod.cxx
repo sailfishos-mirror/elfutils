@@ -3807,10 +3807,15 @@ handle_metadata (MHD_Connection* conn,
        /* json-c >= 0.13 has json_object_from_fd(). */
       json_object *upstream_metadata_json = json_object_from_file(upstream_metadata_file);
       free (upstream_metadata_file);
-      json_object *upstream_metadata_json_arr;
-      json_object *upstream_complete;
+      json_object *upstream_metadata_json_arr = NULL;
+      json_object *upstream_complete = NULL;
+      /* Defense in depth: a patched libdebuginfod already rejects
+         malformed upstream JSON, but this cached file is re-parsed
+         here, so validate its shape before trusting it. */
       if (NULL != upstream_metadata_json &&
           json_object_object_get_ex(upstream_metadata_json, "results", &upstream_metadata_json_arr) &&
+          NULL != upstream_metadata_json_arr &&
+          json_object_is_type(upstream_metadata_json_arr, json_type_array) &&
           json_object_object_get_ex(upstream_metadata_json, "complete", &upstream_complete))
         {
           metadata_complete &= json_object_get_boolean(upstream_complete);
@@ -3826,8 +3831,10 @@ handle_metadata (MHD_Connection* conn,
               json_object_get(entry); // increment reference count
               json_object_array_add(metadata_arr, entry);
             }
-          json_object_put(upstream_metadata_json);
         }
+      else
+        metadata_complete = false;
+      json_object_put(upstream_metadata_json);
       close(upstream_metadata_fd);
     }
     debuginfod_pool_end (client);

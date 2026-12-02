@@ -119,4 +119,38 @@ echo $RESULTJ
 test `echo $RESULTJ | jq ".results == [ ]" ` = 'true'
 test `echo $RESULTJ | jq ".complete == false" ` = 'true'
 
+# A syntactically valid upstream response whose "results" member is JSON
+# null (or another non-array type) must not crash the client.  Serve it
+# with socat, which the suite already uses as a canned HTTP responder
+# elsewhere.
+if type socat 2>/dev/null; then
+  tempfiles badjson.txt badjson.err
+  for BADJSON in '{"results": null, "complete": true}' \
+                 '{"results": 123, "complete": true}' \
+                 '{"results": "abc", "complete": true}' \
+                 '{"results": {"a": 1, "b": 2}, "complete": true}'; do
+    printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s' \
+           "${#BADJSON}" "$BADJSON" > badjson.txt
+    socat -U TCP-LISTEN:$PORT2,reuseaddr,fork OPEN:$PWD/badjson.txt &
+    SPID=$!
+    for i in `seq 1 50`; do
+      ss -ltn 2>/dev/null | grep -q ":$PORT2 " && break
+      sleep 0.1
+    done
+    export DEBUGINFOD_URLS=http://127.0.0.1:$PORT2
+    echo 0 > $DEBUGINFOD_CACHE_PATH/metadata_retention_s
+    RESULTJ=`env LD_LIBRARY_PATH=$ldpath ${VALGRIND_CMD} ${abs_builddir}/../debuginfod/debuginfod-find -vv metadata glob "/u?r/bin/*" 2> badjson.err`
+    # Stop the responder before any assertion can trip the error trap,
+    # whose metrics curl would otherwise hang on the live listener.
+    kill $SPID 2>/dev/null || true
+    wait $SPID 2>/dev/null || true
+    echo "$BADJSON -> $RESULTJ"
+    test `echo $RESULTJ | jq ".results == [ ]" ` = 'true'
+    test `echo $RESULTJ | jq ".complete == false" ` = 'true'
+    # Make sure the response actually reached and was rejected by the
+    # parser, rather than being lost before json_tokener_parse().
+    grep -q "Malformed metadata response from" badjson.err
+  done
+fi
+
 exit 0

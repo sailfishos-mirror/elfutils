@@ -2784,13 +2784,14 @@ int debuginfod_find_metadata (debuginfod_client *client,
   json_object *json_metadata = json_object_new_object();
   json_bool json_metadata_complete = true;
   json_object *json_metadata_arr = json_object_new_array();
-  if (NULL == json_metadata)
+  if (NULL == json_metadata || NULL == json_metadata_arr)
     {
+      json_object_put(json_metadata);
+      json_object_put(json_metadata_arr);
       rc = -ENOMEM;
       goto out;
     }
-  json_object_object_add(json_metadata, "results",
-                         json_metadata_arr ?: json_object_new_array() /* Empty array */);
+  json_object_object_add(json_metadata, "results", json_metadata_arr);
 
   if (NULL == value || NULL == key)
     {
@@ -3024,12 +3025,25 @@ int debuginfod_find_metadata (debuginfod_client *client,
         }
 
       json_object *upstream_metadata = json_tokener_parse(data[i].metadata);
-      json_object *upstream_complete;
-      json_object *upstream_metadata_arr;
+      json_object *upstream_complete = NULL;
+      json_object *upstream_metadata_arr = NULL;
       if (NULL == upstream_metadata ||
           !json_object_object_get_ex(upstream_metadata, "results", &upstream_metadata_arr) ||
+          NULL == upstream_metadata_arr ||
+          !json_object_is_type(upstream_metadata_arr, json_type_array) ||
           !json_object_object_get_ex(upstream_metadata, "complete", &upstream_complete))
-        continue;
+        {
+          /* Malformed/incomplete upstream response; treat as such and
+             release everything.  json_object_object_get_ex() can return
+             true with a NULL value for a JSON "null" results member. */
+          if (vfd >= 0)
+            dprintf (vfd, "Malformed metadata response from %s\n",
+                     data[i].url);
+          json_object_put(upstream_metadata);
+          free(data[i].metadata);
+          json_metadata_complete = false;
+          continue;
+        }
       json_metadata_complete &= json_object_get_boolean(upstream_complete);
       // Combine the upstream metadata into the json array
       for (int j = 0, n = json_object_array_length(upstream_metadata_arr); j < n; j++)
