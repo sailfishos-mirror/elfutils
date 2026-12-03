@@ -848,6 +848,15 @@ getlocations_addr (Dwarf_Attribute *attr, ptrdiff_t offset,
   Dwarf_CU *cu = attr->cu;
   Dwarf *dbg = cu->dbg;
   size_t secidx = cu->version < 5 ? IDX_debug_loc : IDX_debug_loclists;
+  /* The offset comes from initial_offset, where a DWARF64 loclistx start
+     is not range-checked, or from the caller of dwarf_getlocations.  A
+     value of 2^63 or more is negative as ptrdiff_t and must not form a
+     pointer before the section.  */
+  if (unlikely ((Dwarf_Word) offset > locs->d_size))
+    {
+      __libdw_seterrno (DWARF_E_INVALID_OFFSET);
+      return -1;
+    }
   const unsigned char *readp = locs->d_buf + offset;
   const unsigned char *readendp = locs->d_buf + locs->d_size;
 
@@ -889,7 +898,10 @@ getlocations_addr (Dwarf_Attribute *attr, ptrdiff_t offset,
       get_uleb128 (block.length, readp, readendp);
     }
   block.data = (unsigned char *) readp;
-  if (readendp - readp < (ptrdiff_t) block.length)
+  /* Compare unsigned.  A length of 2^63 or more is negative as ptrdiff_t
+     and would pass a signed check, and the addition below would then move
+     readp before the start of the section.  */
+  if (unlikely ((Dwarf_Word) (readendp - readp) < block.length))
     goto invalid;
   readp += block.length;
 

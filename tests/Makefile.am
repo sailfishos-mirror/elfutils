@@ -61,7 +61,7 @@ check_PROGRAMS = arextract arsymtest newfile saridx scnnames sectiondump \
 		  dwarf_language_lower_bound dwarf-die-addr-die \
 		  dwarf-type \
 		  get-units-invalid get-units-split attr-integrate-skel \
-		  all-dwarf-ranges unit-info next_cfi \
+		  all-dwarf-ranges unit-info next_cfi loclist-block-length \
 		  elfcopy addsections xlate_notes elfrdwrnop \
 		  dwelf_elf_e_machine_string \
 		  getphdrnum leb128 read_unaligned \
@@ -190,6 +190,7 @@ TESTS = run-arextract.sh run-arsymtest.sh run-ar.sh newfile test-nlist \
 	run-addr2line-i-demangle-test.sh run-addr2line-alt-debugpath.sh \
 	run-funcretval-struct.sh \
 	run-varlocs.sh run-exprlocs.sh run-varlocs-vars.sh run-funcretval.sh \
+	run-loclist-block-length.sh \
 	run-backtrace-native.sh run-backtrace-data.sh run-backtrace-dwarf.sh \
 	run-backtrace-native-biarch.sh run-backtrace-native-core.sh \
 	run-backtrace-native-core-biarch.sh run-backtrace-core-x86_64.sh \
@@ -537,6 +538,8 @@ EXTRA_DIST = run-arextract.sh run-arsymtest.sh run-ar.sh \
 	     testfiles390.bz2 testfiles390x.bz2 \
 	     testfilearm.bz2 testfileaarch64.bz2 \
 	     run-varlocs.sh run-exprlocs.sh run-varlocs-vars.sh \
+	     run-loclist-block-length.sh \
+	     testfile-loclist-block-length.bz2 \
 	     testfile-vars-clang-dwarf4-32.o.bz2 \
 	     testfile-vars-clang-dwarf4-64.o.bz2 \
 	     testfile-vars-clang-dwarf5-32.o.bz2 \
@@ -900,6 +903,7 @@ dwfl_kernel_module_section_address_LDADD = \
 dwfl_core_noncontig_LDADD = $(libdw) $(libelf)
 dwarf_getmacros_LDADD = $(libdw)
 dwarf_ranges_LDADD = $(libdw)
+loclist_block_length_LDADD = $(libdw)
 dwarf_getstring_LDADD = $(libdw)
 addrcfi_LDADD = $(libdw) $(libebl) $(libelf) $(argp_LDADD)
 dwarfcfi_LDADD = $(libeu) $(libdw) $(libelf)
