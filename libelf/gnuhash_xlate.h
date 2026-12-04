@@ -1,6 +1,6 @@
 /* Conversion functions for versioning information.
    Copyright (C) 2006, 2007 Red Hat, Inc.
-   Copyright (C) 2023, Mark J. Wielaard <mark@klomp.org>
+   Copyright (C) 2023, 2026 Mark J. Wielaard <mark@klomp.org>
    This file is part of elfutils.
    Written by Ulrich Drepper <drepper@redhat.com>, 2006.
 
@@ -34,42 +34,46 @@
 
 
 static void
-elf_cvt_gnuhash (void *dest, const void *src, size_t len, int encode)
+elf_cvt_gnuhash (void *d, const void *s, size_t len, int encode)
 {
+  char *dest = d;
+  const char *src = s;
   size_t size = len;
-  /* The GNU hash table format on 64 bit machines mixes 32 bit and 64 bit
-     words.  We must detangle them here.   */
-  Elf32_Word *dest32 = dest;
-  const Elf32_Word *src32 = src;
 
   /* First four control words, 32 bits.  */
   for (unsigned int cnt = 0; cnt < 4; ++cnt)
     {
       if (len < 4)
 	goto done;
-      dest32[cnt] = bswap_32 (src32[cnt]);
+      STORE (32, dest + cnt * sizeof (Elf32_Word),
+	     bswap_32 (FETCH (32, src + cnt * sizeof (Elf32_Word))));
       len -= 4;
     }
 
-  Elf32_Word bitmask_words = encode ? src32[2] : dest32[2];
+  Elf32_Word bitmask_words = (encode
+			      ? FETCH (32, src + 2 * sizeof (Elf32_Word))
+			      : FETCH (32, dest + 2 * sizeof (Elf32_Word)));
 
   /* Now the 64 bit words.  */
-  Elf64_Xword *dest64 = (Elf64_Xword *) &dest32[4];
-  const Elf64_Xword *src64 = (const Elf64_Xword *) &src32[4];
+  dest += 4 * sizeof (Elf32_Word);
+  src += 4 * sizeof (Elf32_Word);
   for (unsigned int cnt = 0; cnt < bitmask_words; ++cnt)
     {
       if (len < 8)
 	goto done;
-      dest64[cnt] = bswap_64 (src64[cnt]);
+      STORE (64, dest + cnt * sizeof (Elf64_Xword),
+	     bswap_64 (FETCH (64, src + cnt * sizeof (Elf64_Xword))));
       len -= 8;
     }
 
   /* The rest are 32 bit words again.  */
-  src32 = (const Elf32_Word *) &src64[bitmask_words];
-  dest32 = (Elf32_Word *) &dest64[bitmask_words];
+  src += bitmask_words * sizeof (Elf64_Xword);
+  dest += bitmask_words * sizeof (Elf64_Xword);
   while (len >= 4)
     {
-      *dest32++ = bswap_32 (*src32++);
+      STORE (32, dest, bswap_32 (FETCH (32, src)));
+      dest += 4;
+      src += 4;
       len -= 4;
     }
 
@@ -77,5 +81,5 @@ elf_cvt_gnuhash (void *dest, const void *src, size_t len, int encode)
   /* If there are any bytes left, we weren't able to convert the
      partial structures, just copy them over. */
   if (len > 0)
-    memmove (dest + size - len, src + size - len, len);
+    memmove (d + size - len, s + size - len, len);
 }
