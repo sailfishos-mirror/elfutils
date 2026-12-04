@@ -34,6 +34,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef MAIN_CHECK
+#include <stdio.h>
+#include <sys/stat.h>
+static const unsigned char *main_check_linep;
+static const unsigned char *main_check_lineendp;
+#endif
+
 #include "dwarf.h"
 #include "libdwP.h"
 #include "eu-search.h"
@@ -1348,8 +1355,38 @@ get_lines_or_files (Dwarf *dbg, Dwarf_Off debug_line_offset,
 					debug_line_offset, 1) != 0)
 	goto out;
 
+
+#ifdef MAIN_CHECK
+      /* Rewrite the original .debug_line secrion with a fake one coming from
+         argv[1].  Note that to init the dbg, we've used argv[0] which is where
+         the original .debug_line (and other init data) come from. */
+
+      /* Need to drop const to allow the rewrite. */
+      unsigned char *linep = data->d_buf + debug_line_offset;
+      unsigned char *lineendp = data->d_buf + data->d_size;
+     
+      /* Find the shorter of the two .debug_line sections. */
+      const size_t len_orig = (size_t)(lineendp - linep);
+      const size_t len_fake = (size_t)(main_check_lineendp - main_check_linep);
+      size_t res_len = ((len_fake <= len_orig) ? len_fake : len_orig);
+
+      /* Unprotect. The protection comes from dwarf_begin(fd, DWARF_C_RDWR),
+         see main().  DWARF_C_RDWR can't be used, since that would propagate
+         the changes back to argv[0] (!), which coincidentally is *this* binary
+         itself (we misuse it for init purposees). info proc mappings */
+      long pg = getpagesize();
+      uintptr_t start = (uintptr_t) linep & ~(uintptr_t)(pg - 1);
+      uintptr_t end   = ((uintptr_t) lineendp + pg - 1) & ~(uintptr_t)(pg - 1);
+      if (mprotect((void *) start, end - start, PROT_READ | PROT_WRITE) != 0)
+         perror("Unprotect the original .debug_line buffer.");
+
+      /* Rewrite the original .debug_line section with a fake one for
+         fuzzing purposes. */
+      memcpy(linep, main_check_linep, res_len);
+#else
       const unsigned char *linep = data->d_buf + debug_line_offset;
       const unsigned char *lineendp = data->d_buf + data->d_size;
+#endif
 
       struct files_lines_s *node = libdw_alloc (dbg, struct files_lines_s,
 						sizeof *node, 1);
@@ -1538,3 +1575,134 @@ dwarf_getsrclines (Dwarf_Die *cudie, Dwarf_Lines **lines, size_t *nlines)
   return 0;
 }
 INTDEF(dwarf_getsrclines)
+
+#ifdef MAIN_CHECK
+
+int main(int argc __attribute__((unused)), char **argv __attribute__((unused))) {
+
+    if (argc != 2) {
+        printf("Assuming ordinary testsuite run. Exiting with no action for now.\n");
+        /* Exiting with non-zero status breaks the testsuite. It can be nicely misused
+           to build this file quickly using `make j$(nproc) check` and bail.
+
+           For libdw/dwarf_getsrclines is used for manual fuzzing, it's not plugged
+           into the testsuite yet.
+
+           So behave, and let the rest of the testsuite run: */
+        return 0;
+    }
+
+    /* Use self to init related functions */
+    int fd = open(argv[0], O_RDONLY);
+    if (fd < 0) {
+        perror("failed to open self\n");
+        return 1;
+    }
+
+    /* The following does mis-use self to init dbg.  It creates a PROT_READ
+       mapping for the .debug_line buffer and we'll need to unprotect it at
+       some point.  It's possible to use DWARF_C_RDWR instead of DWARF_C_READ
+       but that would propagate changes back to the file that backs the map-
+       ping (!).  Another alternative would be smth like:
+
+           Elf *elf = elf_begin(fd, ELF_C_READ_MMAP_PRIVATE, NULL);
+           Dwarf *dbg = dwarf_begin_elf(elf, DWARF_C_READ, NULL);
+
+       But ... let's init a PROT_READ mapping and then unprotect: */
+    Dwarf *dbg = dwarf_begin (fd, DWARF_C_READ);
+    if (dbg == NULL) {
+        close(fd);
+        perror("failed to init a meaningful dbg\n");
+        return 1;
+    }
+
+    /* Load fake raw .debug_line section from a file for fuzzing purposes */
+    int fd2 = open(argv[1], O_RDONLY);
+    if (fd2 == 0) {
+        fprintf (stderr, "failed to open fake .debug_line section from %s: %s\n",
+                 argv[1], strerror(errno));
+        return 1;
+    }
+
+    struct stat st;
+    if (fstat(fd2, &st) != 0) {
+        fprintf (stderr, "failed to load fake .debug_line section from %s: %s\n",
+                 argv[1], strerror(errno));
+        return 1;
+    }
+
+    main_check_linep = mmap (NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd2, 0);
+    if (main_check_linep == MAP_FAILED) {
+        fprintf (stderr, "failed to map fake .debug_line section from %s: %s\n",
+                 argv[1], strerror(errno));
+        return 1;
+    }
+    main_check_lineendp = main_check_linep + st.st_size;
+
+    Dwarf_CU *cu = NULL;
+    Dwarf_CU *next_cu;
+    Dwarf_Die cudie;
+    Dwarf_Half version;
+    uint8_t unit_type;
+
+    while (dwarf_get_units(dbg, cu, &next_cu,
+                           &version, &unit_type,
+                           &cudie, NULL) == 0) {
+
+        Dwarf_Lines *lines;
+        size_t nlines;
+
+        /*
+         * This is how read_srclines() is exec'd normally.  We'll use this
+         * for init purposes, but fake .debug_line will be injected for
+         * fuzzing purposes later on.
+         * 
+         * (gdb) bt
+         * #0  read_srclines (dbg=0x406100, linep=0x7ffff7c449f2 "C\002", lineendp=0x7ffff7c44c39 "LL_DELTA (1 << 5)", 
+         *     comp_dir=0x7ffff7c60f12 "/home/mcermak/WORK/elfutils/elfutils-src-work", address_size=8, linesp=0x4071e0, filesp=0x4071d8, use_cached_files=false)
+         *     at dwarf_getsrclines.c:781
+         * #1  0x00007ffff7f28aca in get_lines_or_files (dbg=0x406100, debug_line_offset=0, comp_dir=0x7ffff7c60f12 "/home/mcermak/WORK/elfutils/elfutils-src-work", address_size=8, 
+         *     linesp=0x406ff8, filesp=0x407000) at dwarf_getsrclines.c:1368
+         * #2  0x00007ffff7f28cf4 in __libdw_getsrclines (dbg=0x406100, debug_line_offset=0, comp_dir=0x7ffff7c60f12 "/home/mcermak/WORK/elfutils/elfutils-src-work", address_size=8, 
+         *     linesp=0x406ff8, filesp=0x407000) at dwarf_getsrclines.c:1431
+         * #3  0x00007ffff7f28fc6 in dwarf_getsrclines (cudie=0x7fffffffd8c0, lines=0x7fffffffd8b0, nlines=0x7fffffffd8a8) at dwarf_getsrclines.c:1520
+         * #4  0x00000000004012a6 in main (argc=2, argv=0x7fffffffda58) at fuzz_srclines.c:37
+         *
+         */
+
+        /* Exec read_srclines() with instrumentation. */
+        dwarf_getsrclines(&cudie, &lines, &nlines);
+
+        /* Show the more-or-less weird instrumented parser output. */
+        for (size_t i = 0; i < nlines; i++) {
+            Dwarf_Line *line = dwarf_onesrcline(lines, i);
+
+            Dwarf_Addr addr;
+            int lineno, column;
+
+            const char *filename = dwarf_linesrc(line, NULL, NULL);
+
+            dwarf_lineaddr(line, &addr);
+            dwarf_lineno(line, &lineno);
+            dwarf_linecol(line, &column);
+
+            printf("0x%lx  %s:%d:%d\n",
+                   (unsigned long)addr,
+                   filename,
+                   lineno, column);
+        }
+
+        /* Delimit CUs visually. */
+        printf("---\n");
+        // break; // let's only test with one single CU
+        cu = next_cu;
+    }
+
+    dwarf_end(dbg);
+    close(fd);
+
+    return 0;
+
+}
+
+#endif

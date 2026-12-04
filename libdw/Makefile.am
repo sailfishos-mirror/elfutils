@@ -166,6 +166,7 @@ MAINTAINERCLEANFILES = $(srcdir)/known-dwarf.h
 
 # Internal checks
 check_PROGRAMS = dwarf_srclang_check
+check_PROGRAMS += dwarf_getsrclines_check
 TESTS = $(check_PROGRAMS)
 
 CHECK_DEF_FLAGS = $(DEFS) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
@@ -175,3 +176,7 @@ CHECK_DEF_FLAGS = $(DEFS) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
 dwarf_srclang_check$(EXEEXT): $$(filter-out $$(subst _check,,$$@).o,$(libdw_a_OBJECTS)) $$(subst _check,,$$@).c
 	$(AM_V_CC)$(CC) $(CHECK_DEF_FLAGS) -o $@ $^ $(filter-out libdw_pic.a,$(libdw_so_LIBS)) $(libdw_so_LDLIBS)
 nodist_dwarf_srclang_check_SOURCES = dwarf_srclang_check.c
+
+dwarf_getsrclines_check$(EXEEXT): $$(filter-out $$(subst _check,,$$@).o,$(libdw_a_OBJECTS)) $$(subst _check,,$$@).c
+	$(AM_V_CC)$(CC) $(CHECK_DEF_FLAGS) -o $@ $^ $(filter-out libdw_pic.a,$(libdw_so_LIBS)) $(libdw_so_LDLIBS)
+nodist_dwarf_getsrclines_check_SOURCES = dwarf_getsrclines_check.c
