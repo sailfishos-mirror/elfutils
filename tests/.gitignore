@@ -97,6 +97,7 @@
 /libelf.h
 /leb128
 /line2addr
+/loclist-block-length
 /low_high_pc
 /msg_tst
 /newdata

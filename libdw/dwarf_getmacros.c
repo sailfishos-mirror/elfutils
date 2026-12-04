@@ -277,16 +277,18 @@ get_table_for_offset (Dwarf *dbg, Dwarf_Word macoff,
 	  if (readp >= endp)
 	    goto invalid;
 	  get_uleb128 (e.nforms, readp, endp);
-	  e.forms = readp;
-	  op_protos[opcode - 1] = e;
-
-	  readp += e.nforms;
-	  if (readp > endp)
+	  /* Check before advancing readp; a huge nforms would otherwise
+	     overflow the pointer addition.  */
+	  if (e.nforms > (size_t) (endp - readp))
 	    {
 	    invalid:
 	      __libdw_seterrno (DWARF_E_INVALID_DWARF);
 	      return NULL;
 	    }
+	  e.forms = readp;
+	  op_protos[opcode - 1] = e;
+
+	  readp += e.nforms;
 	}
     }
 

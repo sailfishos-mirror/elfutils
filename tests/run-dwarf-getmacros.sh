@@ -715,6 +715,18 @@ testrun_compare ${abs_builddir}/dwarf-getmacros testfile-macros-opcode0 0xb <<\E
 invalid DWARF
 EOF
 
+# A .debug_macro opcode_operands_table entry whose form count is larger
+# than the rest of the section used to overflow the pointer addition
+# in get_table_for_offset() before the bounds check.  It must be
+# rejected as invalid DWARF.  Created from testfile-macros-opcode0 with
+#   printf '\x05\x00\x04\x01\x80\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01' > m
+#   objcopy --update-section .debug_macro=m testfile-macros-opcode0 \
+#     testfile-macros-nforms
+testfiles testfile-macros-nforms
+testrun_compare ${abs_builddir}/dwarf-getmacros testfile-macros-nforms 0xb <<\EOF
+invalid DWARF
+EOF
+
 # See testfile-dwp.source.
 testfiles testfile-dwp-5 testfile-dwp-5.dwp
 testfiles testfile-dwp-4-strict testfile-dwp-4-strict.dwp

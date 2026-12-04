@@ -525,6 +525,10 @@ dwarf_ranges (Dwarf_Die *die, ptrdiff_t offset, Dwarf_Addr *basep,
 
       if (initial_offset (attr, &offset) != 0)
 	return -1;
+      /* initial_offset does not range-check a DWARF64 rnglistx start, which
+	 can be negative as ptrdiff_t.  Check it like an explicit offset.  */
+      if (__libdw_offset_in_section (cu->dbg, secidx, offset, 1))
+	return -1;
     }
   else
     {
