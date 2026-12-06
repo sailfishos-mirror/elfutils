@@ -52,7 +52,7 @@ buffer_cb (char *str, size_t len, void *arg)
     return len - buffer->len;
 
   buffer->buf = mempcpy (buffer->buf, str, len);
-  buffer->len = len;
+  buffer->len -= len;
 
   return 0;
 }
