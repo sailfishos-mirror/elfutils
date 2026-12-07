@@ -2907,10 +2907,35 @@ handle_buildid_r_match (bool internal_req_p,
     }
   else
     {
-      fp = fopen (b_source0.c_str(), "r");
+      /* Do not re-open a path that can be swapped between the stat() above
+	 and the open below.  Open the archive once with O_NOFOLLOW, validate
+	 the very descriptor we will read, and hand it to fdopen.  External
+	 decoders cannot take this route: they refuse the /proc/self/fd
+	 symlinks (e.g. zstd without -f), so they still get the path.  */
+      int archive_flags = O_RDONLY;
+#ifdef O_NOFOLLOW
+      archive_flags |= O_NOFOLLOW;
+#endif
+      int archive_fd = open (b_source0.c_str(), archive_flags);
+      if (archive_fd < 0)
+        throw libc_exception (errno, string("open ") + b_source0);
+
+      struct stat archive_st;
+      if (fstat (archive_fd, &archive_st) != 0
+          || (int64_t) archive_st.st_mtime != b_mtime)
+        {
+          close (archive_fd);
+          return 0;
+        }
+
+      fp = fdopen (archive_fd, "r");
       dfn = fclose;
       if (fp == NULL)
-        throw libc_exception (errno, string("fopen ") + b_source0);
+        {
+          int e = errno;
+          close (archive_fd);
+          throw libc_exception (e, string("fdopen ") + b_source0);
+        }
     }
   defer_dtor<FILE*,int> fp_closer (fp, dfn);
 
