@@ -240,6 +240,8 @@ binary_search_fde (Dwarf_CFI *cache, Dwarf_Addr address)
 		continue;
 	    }
 
+	  if (unlikely (fde < cache->frame_vaddr))
+	    break;
 	  return fde - cache->frame_vaddr;
 	}
     }

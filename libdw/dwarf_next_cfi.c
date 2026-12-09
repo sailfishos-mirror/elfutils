@@ -48,11 +48,9 @@ dwarf_next_cfi (const unsigned char e_ident[],
   BYTE_ORDER_DUMMY (dw, e_ident);
 
   /* If we reached the end before don't do anything.  */
-  if (off == (Dwarf_Off) -1l
-      /* Make sure there is enough space in the .debug_frame section
-	 for at least the initial word.  We cannot test the rest since
-	 we don't know yet whether this is a 64-bit object or not.  */
-      || unlikely (off + 4 >= data->d_size))
+  /* Make sure there is enough space for the initial word.  We cannot
+     test the rest until we know whether this is a 64-bit object.  */
+  if (unlikely (off >= data->d_size || data->d_size - off <= 4))
     {
     done:
       *next_off = (Dwarf_Off) -1l;
