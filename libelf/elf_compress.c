@@ -671,11 +671,11 @@ elf_compress (Elf_Scn *scn, int type, unsigned int flags)
       return -1;
     }
 
-  int compressed = (sh_flags & SHF_COMPRESSED);
+  bool sec_compressed = (sh_flags & SHF_COMPRESSED) != 0;
   if (type == ELFCOMPRESS_ZLIB || type == ELFCOMPRESS_ZSTD)
     {
       /* Compress/Deflate.  */
-      if (compressed == 1)
+      if (sec_compressed)
 	{
 	  __libelf_seterrno (ELF_E_ALREADY_COMPRESSED);
 	  return -1;
@@ -761,7 +761,7 @@ elf_compress (Elf_Scn *scn, int type, unsigned int flags)
   else if (type == 0)
     {
       /* Decompress/Inflate.  */
-      if (compressed == 0)
+      if (!sec_compressed)
 	{
 	  __libelf_seterrno (ELF_E_NOT_COMPRESSED);
 	  return -1;
