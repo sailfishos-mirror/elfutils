@@ -50,6 +50,12 @@ elf_newscn (Elf *elf)
   if (elf == NULL)
     return NULL;
 
+  if (unlikely (elf->kind != ELF_K_ELF))
+    {
+      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      return NULL;
+    }
+
   /* We rely on the prefix of the `elf', `elf32', and `elf64' element
      being the same.  */
   eu_static_assert (offsetof (Elf, state.elf.scns_last)

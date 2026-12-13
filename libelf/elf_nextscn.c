@@ -47,6 +47,12 @@ elf_nextscn (Elf *elf, Elf_Scn *scn)
   if (elf == NULL)
     return NULL;
 
+  if (unlikely (elf->kind != ELF_K_ELF))
+    {
+      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      return NULL;
+    }
+
   rwlock_rdlock (elf->lock);
 
   if (scn == NULL)
