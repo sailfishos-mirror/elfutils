@@ -121,8 +121,7 @@ __elfw2(LIBELFBITS,getphdr_wrlock) (Elf *elf)
 		  __libelf_seterrno (ELF_E_NOMEM);
 		  goto out;
 		}
-	      elf->state.ELFW(elf,LIBELFBITS).phdr_flags |=
-		ELF_F_MALLOCED | ELF_F_DIRTY;
+	      elf->state.ELFW(elf,LIBELFBITS).phdr_flags |= ELF_F_MALLOCED;
 
 	      /* Now copy the data and at the same time convert the
 		 byte order.  */
