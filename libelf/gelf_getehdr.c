@@ -56,9 +56,8 @@ __gelf_getehdr_rdlock (Elf *elf, GElf_Ehdr *dest)
 
   /* The following is an optimization: the ehdr element is at the same
      position in both the elf32 and elf64 structure.  */
-  if (offsetof (struct Elf, state.elf32.ehdr)
-      != offsetof (struct Elf, state.elf64.ehdr))
-    abort ();
+  eu_static_assert (offsetof (struct Elf, state.elf32.ehdr)
+		    == offsetof (struct Elf, state.elf64.ehdr));
   /* Just pick one of the values.  */
  if (unlikely (elf->state.elf64.ehdr == NULL))
     /* Maybe no ELF header was created yet.  */
