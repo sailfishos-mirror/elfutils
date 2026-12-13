@@ -199,6 +199,11 @@ __libelf_compress_zstd (Elf_Scn *scn, size_t hsize, int ei_data,
   size_t used = hsize;
 
   ZSTD_CCtx* const cctx = ZSTD_createCCtx();
+  if (cctx == NULL)
+    {
+      __libelf_seterrno (ELF_E_NOMEM);
+      return zstd_cleanup (NULL, NULL);
+    }
   Elf_Data cdata;
   cdata.d_buf = NULL;
 
