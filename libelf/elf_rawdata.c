@@ -39,7 +39,10 @@
 Elf_Data *
 elf_rawdata (Elf_Scn *scn, Elf_Data *data)
 {
-  if (scn == NULL || scn->elf->kind != ELF_K_ELF)
+  if (scn == NULL)
+    return NULL;
+
+  if (scn->elf->kind != ELF_K_ELF)
     {
       __libelf_seterrno (ELF_E_INVALID_HANDLE);
       return NULL;

@@ -44,8 +44,6 @@ elf_rawfile (Elf *elf, size_t *ptr)
 
   if (elf == NULL)
     {
-      /* No valid descriptor.  */
-      __libelf_seterrno (ELF_E_INVALID_HANDLE);
     error_out:
       if (ptr != NULL)
 	*ptr = 0;
