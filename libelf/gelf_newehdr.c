@@ -40,6 +40,15 @@
 void *
 gelf_newehdr (Elf *elf, int class)
 {
+  if (elf == NULL)
+    return NULL;
+
+  if (class != ELFCLASS32 && class != ELFCLASS64)
+    {
+      __libelf_seterrno (ELF_E_INVALID_CLASS);
+      return NULL;
+    }
+
   return (class == ELFCLASS32
 	  ? (void *) INTUSE(elf32_newehdr) (elf)
 	  : (void *) INTUSE(elf64_newehdr) (elf));
