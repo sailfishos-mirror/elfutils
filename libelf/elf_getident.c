@@ -41,11 +41,27 @@ elf_getident (Elf *elf, size_t *ptr)
 {
   /* In case this is no ELF file, the handle is invalid and we return
      NULL.  */
-  if (elf == NULL || elf->kind != ELF_K_ELF)
+  if (elf == NULL)
     {
+    no_ident:
       if (ptr != NULL)
 	*ptr = 0;
       return NULL;
+    }
+
+  if (elf->kind != ELF_K_ELF)
+    {
+      __libelf_seterrno (ELF_E_INVALID_HANDLE);
+      goto no_ident;
+    }
+
+  eu_static_assert (offsetof (struct Elf, state.elf32.ehdr)
+		    == offsetof (struct Elf, state.elf64.ehdr));
+
+  if (elf->state.elf32.ehdr == NULL)
+    {
+      __libelf_seterrno (ELF_E_WRONG_ORDER_EHDR);
+      goto no_ident;
     }
 
   /* We already read the ELF header.  Return a pointer to it and store
@@ -53,9 +69,5 @@ elf_getident (Elf *elf, size_t *ptr)
   if (ptr != NULL)
     *ptr = EI_NIDENT;
 
-  return (char *) (elf->class == ELFCLASS32
-		   || (offsetof (struct Elf, state.elf32.ehdr)
-		       == offsetof (struct Elf, state.elf64.ehdr))
-		   ? elf->state.elf32.ehdr->e_ident
-		   : elf->state.elf64.ehdr->e_ident);
+  return (char *) (elf->state.elf32.ehdr->e_ident);
 }
