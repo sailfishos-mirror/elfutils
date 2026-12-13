@@ -430,7 +430,7 @@ __libelf_set_rawdata (Elf_Scn *scn)
     return 1;
 
   rwlock_wrlock (scn->elf->lock);
-  result = __libelf_set_rawdata_wrlock (scn);
+  result = (scn->data_read == 0) ? __libelf_set_rawdata_wrlock (scn) : 0;
   rwlock_unlock (scn->elf->lock);
 
   return result;

@@ -468,6 +468,7 @@ extern int __libelf_readsections (Elf *elf) internal_function;
 
 /* Store the information for the raw data in the `rawdata_list' element.  */
 extern int __libelf_set_rawdata (Elf_Scn *scn) internal_function;
+/* Store if holding the elf write lock, after checking scn->data_read is 0.  */
 extern int __libelf_set_rawdata_wrlock (Elf_Scn *scn) internal_function;
 
 
