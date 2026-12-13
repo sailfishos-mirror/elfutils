@@ -559,7 +559,14 @@ gnu_macros_getmacros_off (Dwarf *dbg, Dwarf_Off macoff,
 {
   assert (offset >= 0);
 
-  if (macoff >= dbg->sectiondata[IDX_debug_macro]->d_size)
+  Elf_Data *d = dbg->sectiondata[IDX_debug_macro];
+  if (unlikely (d == NULL || d->d_buf == NULL))
+    {
+      __libdw_seterrno (DWARF_E_NO_ENTRY);
+      return -1;
+    }
+
+  if (macoff >= d->d_size)
     {
       __libdw_seterrno (DWARF_E_INVALID_OFFSET);
       return -1;
