@@ -100,7 +100,9 @@ elfw2(LIBELFBITS,newphdr) (Elf *elf, size_t count)
 	  /* Set the `e_phnum' member to the new value.  */
 	  elf->state.ELFW(elf,LIBELFBITS).ehdr->e_phnum = 0;
 	  /* Also clear any old PN_XNUM extended value.  */
-	  if (elf->state.ELFW(elf,LIBELFBITS).scns.cnt > 0)
+	  if (elf->state.ELFW(elf,LIBELFBITS).scns.cnt > 0
+	      && elf->state.ELFW(elf,LIBELFBITS).scns.data[0]
+	         .shdr.ELFW(e,LIBELFBITS) != NULL)
 	    elf->state.ELFW(elf,LIBELFBITS).scns.data[0]
 	      .shdr.ELFW(e,LIBELFBITS)->sh_info = 0;
 	  /* Also set the size.  */
